@@ -1,0 +1,60 @@
+---
+layout: default
+title: 구독료·고정비 정리 계산기 (해지하면 1년에 얼마 아낄까)
+description: OTT·음악·클라우드·통신비 같은 매달 나가는 돈을 적고 해지할 항목에 체크하면 월·연 고정비와 해지 시 1년 절약액을 계산해요.
+permalink: /living/fixed-costs/
+---
+<p class="crumb">생활비 계산</p>
+<h1>구독료·고정비 정리 계산기</h1>
+<p class="lead">매달 빠져나가는 돈을 적고, 줄일 항목에 체크해 보세요. 입력한 내용은 저장되지 않아요.</p>
+
+<form class="calc" data-calc="calcFixedCosts" autocomplete="off">
+  <div class="rows" id="fc-rows">
+    <div class="row"><input type="text" name="item" placeholder="예: 동영상 구독" aria-label="항목"><input type="number" name="amount" inputmode="numeric" min="0" placeholder="월 금액" aria-label="월 금액"><label title="해지 고려"><input type="checkbox" name="cut" aria-label="해지 고려"></label></div>
+    <div class="row"><input type="text" name="item" placeholder="예: 휴대폰 요금" aria-label="항목"><input type="number" name="amount" inputmode="numeric" min="0" placeholder="월 금액" aria-label="월 금액"><label title="해지 고려"><input type="checkbox" name="cut" aria-label="해지 고려"></label></div>
+    <div class="row"><input type="text" name="item" placeholder="예: 클라우드 저장공간" aria-label="항목"><input type="number" name="amount" inputmode="numeric" min="0" placeholder="월 금액" aria-label="월 금액"><label title="해지 고려"><input type="checkbox" name="cut" aria-label="해지 고려"></label></div>
+  </div>
+  <p class="note">오른쪽 체크 = 해지(또는 더 싼 요금제로 변경)를 고려하는 항목</p>
+  <button type="button" class="btn" id="fc-add">항목 추가</button>
+
+  <div class="result" aria-live="polite" style="margin-top:14px">
+    <div>해지하면 1년에 아끼는 돈</div>
+    <div class="big" id="fc-save">—</div>
+    <dl>
+      <dt>한 달 고정비 합계</dt><dd id="fc-month">—</dd>
+      <dt>1년 고정비 합계</dt><dd id="fc-year">—</dd>
+      <dt>정리 후 한 달 고정비</dt><dd id="fc-after">—</dd>
+    </dl>
+  </div>
+</form>
+
+<h2>고정비 정리 순서</h2>
+<ol>
+  <li><b>카드·통장 내역에서 매달 같은 날 나가는 돈</b>을 모두 찾아 적어요. 연 단위 결제는 12로 나눠서 넣어요.</li>
+  <li>지난 한 달 동안 <b>한 번도 안 쓴 구독</b>부터 체크해요.</li>
+  <li>휴대폰·인터넷은 해지 대신 <b>요금제 변경</b>으로 차액만큼 아낄 수 있어요. 이때는 월 금액에 줄어드는 차액만 적고 체크하세요.</li>
+</ol>
+
+<script>
+function calcFixedCosts(form) {
+  var C = window.Calc, total = 0, cut = 0;
+  C.$all('.row', form).forEach(function (row) {
+    var amt = C.num(row.querySelector('[name=amount]').value);
+    total += amt;
+    if (row.querySelector('[name=cut]').checked) cut += amt;
+  });
+  C.set('fc-save', C.won(cut * 12));
+  C.set('fc-month', C.won(total));
+  C.set('fc-year', C.won(total * 12));
+  C.set('fc-after', C.won(total - cut));
+}
+document.addEventListener('click', function (e) {
+  if (e.target.id !== 'fc-add') return;
+  var rows = document.getElementById('fc-rows');
+  var row = rows.querySelector('.row').cloneNode(true);
+  row.querySelectorAll('input').forEach(function (i) { if (i.type === 'checkbox') i.checked = false; else i.value = ''; });
+  row.querySelector('[name=item]').placeholder = '항목 이름';
+  rows.appendChild(row);
+  row.querySelector('[name=item]').focus();
+});
+</script>

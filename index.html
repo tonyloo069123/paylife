@@ -1,0 +1,30 @@
+---
+layout: default
+title: 월급·생활비 계산소
+---
+<h1>월급은 정확하게, 생활비는 가볍게</h1>
+<p class="lead">주휴수당·퇴직금 같은 월급 계산과 자동차 유지비·고정비 같은 생활비 계산을 한곳에 모았어요. 계산 방법과 근거를 함께 적어 두었어요.</p>
+
+<h2 id="pay">월급 계산</h2>
+<div class="cards">
+  <a class="card" href="{{ '/pay/weekly-holiday/' | relative_url }}"><b>주휴수당 계산기</b><span>2027년 최저시급 10,700원 반영, 주 15시간 조건 확인</span></a>
+  <a class="card" href="{{ '/pay/severance/' | relative_url }}"><b>퇴직금 계산기</b><span>입사일·마지막 근무일·3개월 급여로 예상 퇴직금</span></a>
+</div>
+
+<h2 id="living">생활비 계산</h2>
+<div class="cards">
+  <a class="card" href="{{ '/living/car-cost/' | relative_url }}"><b>자동차 유지비 계산기</b><span>기름값·보험·세금·주차까지 월·연·1km당 비용</span></a>
+  <a class="card" href="{{ '/living/fixed-costs/' | relative_url }}"><b>구독료·고정비 정리</b><span>해지하면 1년에 얼마 아끼는지 바로 확인</span></a>
+</div>
+
+<h2>새 글</h2>
+{% if site.posts.size > 0 %}
+<ul class="post-list">
+  {% for post in site.posts limit:6 %}
+  <li><a href="{{ post.url | relative_url }}">{{ post.title }}</a><small>{{ post.date | date: "%Y.%m.%d" }}{% if post.section %} · {{ post.section }}{% endif %}</small></li>
+  {% endfor %}
+</ul>
+<p><a href="{{ '/posts/' | relative_url }}">글 전체 보기 →</a></p>
+{% else %}
+<p class="note">첫 글을 준비하고 있어요.</p>
+{% endif %}

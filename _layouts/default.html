@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% seo %}
+  <link rel="stylesheet" href="{{ '/assets/style.css' | relative_url }}">
+  <!-- 애드센스 승인 후 받은 코드를 여기에 붙여 넣어요 -->
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="{{ '/' | relative_url }}">{{ site.title }}</a>
+      <nav class="nav" aria-label="주요 메뉴">
+        <a href="{{ '/#pay' | relative_url }}">월급 계산</a>
+        <a href="{{ '/#living' | relative_url }}">생활비 계산</a>
+        <a href="{{ '/posts/' | relative_url }}">글</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    {{ content }}
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>계산 결과는 참고용이에요. 실제 지급액은 근로계약·회사 규정·세금에 따라 달라질 수 있으니 중요한 결정 전에는 고용노동부(국번 없이 1350)나 전문가에게 확인하세요.</p>
+      <p><a href="{{ '/about/' | relative_url }}">소개</a> · <a href="{{ '/privacy/' | relative_url }}">개인정보처리방침</a> · <a href="{{ '/sitemap.xml' | relative_url }}">사이트맵</a></p>
+    </div>
+  </footer>
+  <script src="{{ '/assets/calc.js' | relative_url }}"></script>
+</body>
+</html>

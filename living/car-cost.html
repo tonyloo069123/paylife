@@ -1,0 +1,63 @@
+---
+layout: default
+title: 자동차 유지비 계산기 (기름값·보험·세금·주차 한 번에)
+description: 한 달 주행거리, 연비, 기름값과 보험료·자동차세·주차비·정비비를 넣으면 월·연 유지비와 1km당 비용을 계산해요.
+permalink: /living/car-cost/
+---
+<p class="crumb">생활비 계산</p>
+<h1>자동차 유지비 계산기</h1>
+<p class="lead">모르는 항목은 비워 두세요. 기름값은 <a href="https://www.opinet.co.kr" target="_blank" rel="noopener">오피넷</a>에서 우리 동네 평균을 확인할 수 있어요.</p>
+
+<form class="calc" data-calc="calcCarCost" autocomplete="off">
+  <label class="field"><span>한 달 주행거리(km)</span><input type="number" name="km" inputmode="numeric" min="0" value="1000"></label>
+  <label class="field"><span>연비(km/L, 전기차는 km/kWh)</span><input type="number" name="eff" inputmode="decimal" min="0" step="0.1" value="12"></label>
+  <label class="field"><span>연료 단가(원/L, 전기차는 원/kWh)</span><input type="number" name="price" inputmode="numeric" min="0" step="10" placeholder="예: 1650"></label>
+  <label class="field"><span>자동차 보험료(1년)</span><input type="number" name="ins" inputmode="numeric" min="0" step="10000"></label>
+  <label class="field"><span>자동차세(1년)</span><input type="number" name="tax" inputmode="numeric" min="0" step="1000"></label>
+  <label class="field"><span>정비·소모품(1년, 엔진오일·타이어 등)</span><input type="number" name="maint" inputmode="numeric" min="0" step="10000"></label>
+  <label class="field"><span>주차비·통행료(한 달)</span><input type="number" name="park" inputmode="numeric" min="0" step="1000"></label>
+  <label class="field"><span>할부·리스(한 달, 선택)</span><input type="number" name="loan" inputmode="numeric" min="0" step="10000"></label>
+
+  <div class="result" aria-live="polite">
+    <div>한 달 유지비</div>
+    <div class="big" id="cc-month">—</div>
+    <dl>
+      <dt>1년 유지비</dt><dd id="cc-year">—</dd>
+      <dt>한 달 연료비</dt><dd id="cc-fuel">—</dd>
+      <dt>1km당 비용</dt><dd id="cc-perkm">—</dd>
+    </dl>
+  </div>
+  <div class="alert" id="cc-alert" hidden></div>
+</form>
+
+<h2>계산 방법</h2>
+<ul>
+  <li><b>한 달 연료비</b> = 한 달 주행거리 ÷ 연비 × 연료 단가</li>
+  <li><b>한 달 유지비</b> = 연료비 + (보험료 + 자동차세 + 정비비) ÷ 12 + 주차비·통행료 + 할부·리스</li>
+  <li><b>1km당 비용</b> = 한 달 유지비 ÷ 한 달 주행거리</li>
+</ul>
+
+<h2>유지비를 줄이는 순서</h2>
+<ol>
+  <li><b>보험료</b>: 갱신 전에 여러 보험사 다이렉트 견적을 비교하고, 주행거리 특약(마일리지 할인)이 있는지 확인하세요.</li>
+  <li><b>자동차세</b>: 1월에 1년 치를 한꺼번에 내면 할인(연납)이 있어요. 할인율은 해마다 위택스·지자체 안내를 확인하세요.</li>
+  <li><b>연료비</b>: 1km당 비용이 대중교통보다 크게 나오면 출퇴근만이라도 바꿔 보는 게 가장 큰 절약이에요.</li>
+</ol>
+<p class="note">입력한 값으로만 계산해요. 감가상각(차값이 떨어지는 몫)은 넣지 않았어요.</p>
+
+<script>
+function calcCarCost(form) {
+  var C = window.Calc, e = form.elements;
+  var km = C.num(e.km.value), eff = C.num(e.eff.value), price = C.num(e.price.value);
+  var fuel = eff > 0 ? km / eff * price : 0;
+  var month = fuel + (C.num(e.ins.value) + C.num(e.tax.value) + C.num(e.maint.value)) / 12 + C.num(e.park.value) + C.num(e.loan.value);
+  C.set('cc-month', C.won(month));
+  C.set('cc-year', C.won(month * 12));
+  C.set('cc-fuel', C.won(fuel));
+  C.set('cc-perkm', km > 0 ? C.won(month / km) : '—');
+  var alertEl = document.getElementById('cc-alert');
+  var msg = !price ? '연료 단가를 넣으면 연료비가 계산돼요.' : '';
+  alertEl.textContent = msg;
+  alertEl.hidden = !msg;
+}
+</script>

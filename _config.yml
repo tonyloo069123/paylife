@@ -1,0 +1,30 @@
+title: 월급·생활비 계산소
+description: 주휴수당·퇴직금 같은 월급 계산과 자동차 유지비·고정비 같은 생활비 계산을 한곳에서. 계산 방법과 근거를 함께 적어요.
+lang: ko
+locale: ko_KR
+timezone: Asia/Seoul
+
+# 저장소 주소에 맞춰 바꾸는 두 줄
+url: "https://tonyloo069123.github.io"
+baseurl: "/paylife"
+
+permalink: /posts/:year/:month/:day/:title/
+
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+
+defaults:
+  - scope:
+      path: ""
+      type: posts
+    values:
+      layout: post
+
+exclude:
+  - README.md
+  - WRITING_GUIDE.md
+  - TOPICS.md
+  - Gemfile
+  - Gemfile.lock
+  - vendor

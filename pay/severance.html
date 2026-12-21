@@ -1,0 +1,92 @@
+---
+layout: default
+title: 퇴직금 계산기 (평균임금·재직일수로 바로 계산)
+description: 입사일, 마지막 근무일, 최근 3개월 급여를 넣으면 1일 평균임금과 예상 퇴직금을 계산해요. 받을 수 있는 조건과 계산식도 함께 정리했어요.
+permalink: /pay/severance/
+---
+<p class="crumb">월급 계산</p>
+<h1>퇴직금 계산기</h1>
+<p class="lead">세금을 빼기 전 금액이에요. 상여금과 연차수당은 없으면 비워 두세요.</p>
+
+<form class="calc" data-calc="calcSeverance" autocomplete="off">
+  <label class="field"><span>입사일</span><input type="date" name="start" value="2024-01-02"></label>
+  <label class="field"><span>마지막 근무일</span><input type="date" name="last" value="2026-12-31"></label>
+  <label class="field"><span>퇴직 전 3개월 동안 받은 임금 합계(세전, 기본급+수당)</span>
+    <input type="number" name="wage3" inputmode="numeric" min="0" step="10000" value="9000000"></label>
+  <label class="field"><span>최근 1년 동안 받은 상여금 합계(선택)</span>
+    <input type="number" name="bonus" inputmode="numeric" min="0" step="10000"></label>
+  <label class="field"><span>최근 1년 동안 받은 연차수당(선택)</span>
+    <input type="number" name="leave" inputmode="numeric" min="0" step="10000"></label>
+  <label class="check"><input type="checkbox" name="weekly15" checked> 1주 평균 15시간 이상 일했어요</label>
+
+  <div class="result" aria-live="polite">
+    <div>예상 퇴직금</div>
+    <div class="big" id="sv-pay">—</div>
+    <dl>
+      <dt>재직일수</dt><dd id="sv-days">—</dd>
+      <dt>평균임금 산정기간</dt><dd id="sv-period">—</dd>
+      <dt>1일 평균임금</dt><dd id="sv-avg">—</dd>
+    </dl>
+  </div>
+  <div class="alert" id="sv-alert" hidden></div>
+</form>
+<p class="note">퇴직일은 마지막 근무일의 다음 날로 계산했어요. 날짜를 세는 방식에 따라 고용노동부 계산기와 하루 이틀 차이가 날 수 있어요. 퇴직소득세는 따로 떼요.</p>
+
+<h2>퇴직금 계산 방법</h2>
+<p><b>퇴직금 = 1일 평균임금 × 30일 × (재직일수 ÷ 365)</b></p>
+<p>1일 평균임금은 퇴직일 이전 3개월 동안 받은 임금 총액을 그 기간의 날짜 수로 나눈 금액이에요. 상여금과 연차수당은 1년 치의 3/12만큼 더해요.</p>
+<p><b>1일 평균임금 = (3개월 임금 + 연간 상여금 × 3/12 + 연차수당 × 3/12) ÷ 3개월 날짜 수</b></p>
+<p>이렇게 구한 평균임금이 통상임금보다 낮으면 통상임금을 평균임금으로 써야 해요.</p>
+
+<h2>받을 수 있는 조건</h2>
+<ul>
+  <li><b>계속 근로기간이 1년 이상</b>이어야 해요.</li>
+  <li><b>4주 평균 1주 소정근로시간이 15시간 이상</b>이어야 해요.</li>
+  <li>상시 근로자가 1명 이상인 모든 사업장에 적용돼요. 5인 미만 사업장도 마찬가지예요.</li>
+  <li>회사가 퇴직연금(DB·DC형)에 가입돼 있으면 받는 방식과 금액이 달라질 수 있어요.</li>
+</ul>
+
+<h2>자주 묻는 질문</h2>
+<h3>언제까지 받아야 하나요?</h3>
+<p>원칙적으로 퇴직한 날부터 14일 안에 지급해야 해요(근로자퇴직급여 보장법 제9조). 늦어지면 고용노동부에 진정을 낼 수 있어요.</p>
+<h3>1년에서 며칠 모자라면 못 받나요?</h3>
+<p>계속 근로기간이 1년 미만이면 법정 퇴직금 대상이 아니에요. 마지막 근무일을 정확히 확인하세요.</p>
+
+<p class="note">근거: 근로자퇴직급여 보장법 제4조·제8조·제9조, 근로기준법 제2조(평균임금). 정확한 금액은 회사 급여 담당자나 고용노동부(1350)에 확인하세요.</p>
+
+<script>
+function calcSeverance(form) {
+  var C = window.Calc;
+  var start = C.parseDay(form.elements.start.value);
+  var last = C.parseDay(form.elements.last.value);
+  var alertEl = document.getElementById('sv-alert');
+  var msg = '';
+  if (!start || !last || last < start) {
+    ['sv-pay', 'sv-days', 'sv-period', 'sv-avg'].forEach(function (id) { C.set(id, '—'); });
+    alertEl.textContent = '입사일과 마지막 근무일을 확인해 주세요.';
+    alertEl.hidden = false;
+    return;
+  }
+  var retire = C.addDays(last, 1);
+  var days = C.daysBetween(start, retire);
+  var from = C.monthsBefore(retire, 3);
+  var days3 = C.daysBetween(from, retire);
+  var wage3 = C.num(form.elements.wage3.value);
+  var bonus = C.num(form.elements.bonus.value);
+  var leave = C.num(form.elements.leave.value);
+  var avg = (wage3 + bonus * 3 / 12 + leave * 3 / 12) / days3;
+  var pay = avg * 30 * days / 365;
+
+  var eligible = days >= 365 && form.elements.weekly15.checked;
+  C.set('sv-pay', eligible ? C.won(pay) : '0원');
+  C.set('sv-days', days.toLocaleString('ko-KR') + '일');
+  var fmt = function (d) { return d.getUTCFullYear() + '.' + (d.getUTCMonth() + 1) + '.' + d.getUTCDate(); };
+  C.set('sv-period', fmt(from) + '~' + fmt(C.addDays(retire, -1)) + ' (' + days3 + '일)');
+  C.set('sv-avg', C.won(avg));
+
+  if (days < 365) msg = '재직일수가 1년(365일)보다 짧아 법정 퇴직금 대상이 아니에요. 마지막 근무일을 다시 확인해 보세요.';
+  else if (!form.elements.weekly15.checked) msg = '1주 평균 15시간 미만으로 일했다면 법정 퇴직금 대상이 아니에요.';
+  alertEl.textContent = msg;
+  alertEl.hidden = !msg;
+}
+</script>
