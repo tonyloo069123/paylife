@@ -20,6 +20,10 @@ defaults:
       type: posts
     values:
       layout: post
+  - scope:
+      path: "google33d0e6ea0822fc44.html"
+    values:
+      sitemap: false
 
 exclude:
   - README.md
