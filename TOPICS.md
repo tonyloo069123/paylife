@@ -6,7 +6,7 @@
 - [x] 2027년 최저임금 10,700원: 시급·주급·월급 환산표 | /pay/weekly-holiday/
 - [x] 구독 서비스 정리 체크리스트: 안 쓰는 구독 찾는 법 | /living/fixed-costs/
 - [x] 주휴수당 계산 예시: 주 15·20·25·30시간 근무하면 얼마? | /pay/weekly-holiday/
-- [ ] 출퇴근 자차 vs 대중교통, 한 달 비용 비교하는 법 | /living/car-cost/
+- [x] 출퇴근 자차 vs 대중교통, 한 달 비용 비교하는 법 | /living/car-cost/
 - [ ] 퇴직금 받는 조건: 1년·주 15시간 기준 정리 | /pay/severance/
 - [ ] 알뜰폰으로 바꾸면 통신비가 얼마나 줄까 | /living/fixed-costs/
 - [ ] 주 15시간 미만 알바는 주휴수당을 못 받나요? | /pay/weekly-holiday/
