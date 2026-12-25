@@ -8,7 +8,7 @@
 - [x] 주휴수당 계산 예시: 주 15·20·25·30시간 근무하면 얼마? | /pay/weekly-holiday/
 - [x] 출퇴근 자차 vs 대중교통, 한 달 비용 비교하는 법 | /living/car-cost/
 - [x] 퇴직금 받는 조건: 1년·주 15시간 기준 정리 | /pay/severance/
-- [ ] 알뜰폰으로 바꾸면 통신비가 얼마나 줄까 | /living/fixed-costs/
+- [x] 알뜰폰으로 바꾸면 통신비가 얼마나 줄까 | /living/fixed-costs/
 - [ ] 주 15시간 미만 알바는 주휴수당을 못 받나요? | /pay/weekly-holiday/
 - [ ] 자동차세 연납 할인: 신청 기간과 방법 | /living/car-cost/
 - [ ] 퇴직금 평균임금에 상여금·연차수당 넣는 법 | /pay/severance/
