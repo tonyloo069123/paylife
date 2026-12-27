@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<style>
+@font-face{font-family:P;font-weight:500;src:url(node_modules/pretendard/dist/public/static/Pretendard-Medium.otf)}
+@font-face{font-family:P;font-weight:700;src:url(node_modules/pretendard/dist/public/static/Pretendard-Bold.otf)}
+@font-face{font-family:P;font-weight:900;src:url(node_modules/pretendard/dist/public/static/Pretendard-Black.otf)}
+:root{--ink:#1d1d1b;--muted:#66645e;--paper:#f6f5f1;--line:#dedbd2;--accent:#1f6f5c;--soft:#bfe0d6}
+[data-section="월급 계산"]{--accent:#2b4fa8;--soft:#c9d5f2}
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:1920px;overflow:hidden;background:var(--paper);color:var(--ink);font:500 46px/1.4 P;word-break:keep-all;font-variant-numeric:tabular-nums}
+/* 위 250px, 아래 420px, 오른쪽 120px은 숏츠·릴스 버튼이 가리는 자리라 비워 둔다 */
+#stage{position:absolute;left:80px;top:250px;width:880px;height:950px}
+.scene{display:none;width:880px;transform-origin:0 0}
+#caption{position:absolute;left:80px;top:1250px;width:880px;height:230px;display:flex;align-items:center;border-top:4px solid var(--ink);font:700 50px/1.4 P;letter-spacing:-.02em}
+#progress{position:absolute;top:0;left:0;height:12px;background:var(--accent)}
+h1{font:900 82px/1.24 P;letter-spacing:-.03em;margin-bottom:64px;white-space:pre-line}
+.note{color:var(--muted);margin-top:36px;white-space:pre-line}
+.big{font:900 200px/1.05 P;letter-spacing:-.05em;color:var(--accent);white-space:nowrap;width:max-content;transform-origin:0 50%}
+.big small{font-size:.48em;letter-spacing:-.03em}
+.after{font:900 82px/1.24 P;letter-spacing:-.03em;margin-top:28px}
+.bar{margin-bottom:38px}.bar div{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:50px}.bar b{font:900 60px P}
+.bar i{display:block;height:40px;margin-top:12px;border-radius:6px;background:var(--accent);transform-origin:0 0}
+.cols{display:flex;gap:36px;align-items:flex-end;height:600px}.cols>div{flex:1;text-align:center;font-weight:700}
+.cols i{display:block;margin:10px 0 14px;border-radius:8px 8px 0 0;background:#a9a79f;transform-origin:0 100%}.cols .hot i{background:var(--accent)}.cols b{font-size:42px;white-space:nowrap}
+.step{border-top:4px solid var(--ink);padding:22px 0 34px}.step span{color:var(--muted)}.step b{display:block;font:900 62px/1.3 P;letter-spacing:-.02em}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:28px}.vs div{padding:44px 36px;border-radius:20px;background:#e9e7e0;font-weight:700}.vs b{display:block;font:900 76px/1.3 P;letter-spacing:-.04em;white-space:nowrap}.vs .hot{background:var(--accent);color:#fff}
+.check{display:grid;grid-template-columns:100px 1fr;align-items:center;padding:24px 0;border-bottom:2px solid var(--line);font:700 58px/1.35 P}.check em{font:900 72px/1 P;color:var(--accent)}.check.no em{color:#b4452f}
+.cal{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}.cal div{height:130px;border-radius:14px;background:#e3e1da;display:grid;place-items:center;font:700 46px P}.cal .mark{background:var(--accent);color:#fff}
+.formula{display:flex;flex-direction:column;gap:22px;font:900 74px/1.25 P;letter-spacing:-.03em}.formula .result{color:var(--accent);font-size:112px;border-top:6px solid var(--ink);padding-top:24px}
+.brand{font:900 78px/1.25 P;color:var(--accent);letter-spacing:-.03em}
+</style>
+<div id="progress"></div><div id="stage"></div><div id="caption"></div>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]))
+const amount = s => parseFloat(String(s).replace(/[^\d.]/g, ''))
+const split = s => { const [, head, tail] = String(s).match(/^([^\d]*[\d,.]+)(.*)$/) || [, s, '']; return `${esc(head)}<small>${esc(tail)}</small>` }
+const max = items => Math.max(...items.map(i => amount(i.value)))
+// data-in: 차례로 나타나는 요소, data-grow: 자라나는 막대
+const layouts = {
+  number: s => `<div class="big">${split(s.value)}</div>${s.after ? `<div class="after">${esc(s.after)}</div>` : ''}`,
+  text: () => '',
+  bars: s => s.items.map(i => `<div class="bar" data-in><div>${esc(i.label)}<b>${esc(i.value)}</b></div><i data-grow="X" style="width:${amount(i.value) / max(s.items) * 100}%"></i></div>`).join(''),
+  columns: s => `<div class="cols">${s.items.map(i => `<div data-in class="${i.hot ? 'hot' : ''}"><b>${esc(i.value)}</b><i data-grow="Y" style="height:${amount(i.value) / max(s.items) * 440}px"></i>${esc(i.label)}</div>`).join('')}</div>`,
+  steps: s => s.items.map(i => `<div class="step" data-in><span>${esc(i.label)}</span><b>${esc(i.value)}</b></div>`).join(''),
+  versus: s => `<div class="vs">${s.items.map(i => `<div data-in class="${i.hot ? 'hot' : ''}">${esc(i.label)}<b>${esc(i.value)}</b></div>`).join('')}</div>`,
+  checks: s => s.items.map(i => `<div class="check ${i.ok ? '' : 'no'}" data-in><em>${i.ok ? 'O' : 'X'}</em>${esc(i.label)}</div>`).join(''),
+  months: s => `<div class="cal">${Array.from({length: 12}, (_, m) => `<div class="${s.months.includes(m + 1) ? 'mark' : ''}">${m + 1}월</div>`).join('')}</div>`,
+  formula: s => `<div class="formula">${s.lines.map((l, i) => `<div data-in class="${i == s.lines.length - 1 ? 'result' : ''}">${esc(l)}</div>`).join('')}</div>`,
+  end: s => `<div class="brand">월급·생활비 계산소</div><p>프로필 링크에서 볼 수 있어요</p>`,
+}
+const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3)
+let plan, nodes
+window.setup = async p => {
+  plan = p
+  document.body.dataset.section = p.section
+  await Promise.all([500, 700, 900].map(w => document.fonts.load(`${w} 40px P`, '가')))
+  nodes = p.scenes.map(s => {
+    const el = document.createElement('div')
+    el.className = 'scene'
+    el.innerHTML = `<h1>${esc(s.title)}</h1>${layouts[s.type](s)}${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}`
+    document.getElementById('stage').append(el)
+    el.style.display = 'block'
+    const big = el.querySelector('.big')
+    if (big && big.offsetWidth > 880) big.style.fontSize = 200 * 880 / big.offsetWidth + 'px'
+    const fit = Math.min(1, 950 / el.scrollHeight, 880 / el.scrollWidth)
+    el.style.transform = `scale(${fit})`
+    el.style.display = 'none'
+    return {el, fit, items: [...el.querySelectorAll('[data-in]')]}
+  })
+  const box = document.getElementById('caption')
+  const long = p.lines.filter(l => { box.textContent = l.text; return box.scrollHeight > 230 }).map(l => l.text)
+  return {small: nodes.flatMap((n, i) => n.fit < .75 ? [i + 1] : []), long}
+}
+window.seek = t => {
+  let k = plan.scenes.findLastIndex(s => t >= s.start)
+  const scene = plan.scenes[k], {el, items} = nodes[k], u = t - scene.start
+  nodes.forEach((n, i) => n.el.style.display = i == k ? 'block' : 'none')
+  items.forEach((x, i) => {
+    const at = .2 + i * Math.min(1.2, scene.length * .6 / items.length), v = ease((u - at) / .4)
+    x.style.opacity = v
+    x.style.transform = `translateY(${(1 - v) * 30}px)`
+    const bar = x.querySelector('[data-grow]')
+    if (bar) bar.style.transform = `scale${bar.dataset.grow}(${ease((u - at) / .7)})`
+  })
+  document.getElementById('caption').textContent = plan.lines.findLast(l => t >= l.start)?.text ?? plan.lines[0].text
+  document.getElementById('progress').style.width = t / plan.length * 1080 + 'px'
+}
+</script>

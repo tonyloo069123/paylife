@@ -1,0 +1,138 @@
+"""대본(scripts/*.json)을 음성과 자막이 들어간 세로 영상으로 만든다.
+
+python make.py scripts/2026-12-28-car-tax.json   ->  out/2026-12-28-car-tax.mp4
+"""
+import asyncio
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).parent
+FPS = 30
+RATE = 44100
+NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+TYPES = {"number", "text", "bars", "columns", "steps", "versus", "checks", "months", "formula", "end"}
+AI_NOTICE = "이 영상은 AI의 도움을 받아 만들었고, 음성은 AI가 만든 목소리예요."
+
+
+def numbers(text):
+    return {n.replace(",", "") for n in NUMBER.findall(text)}
+
+
+def shown_text(script):
+    """영상과 게시글에 나오는 모든 글자."""
+    parts = [script["title"], script["description"]]
+    for scene in script["scenes"]:
+        parts += [scene.get(k, "") for k in ("title", "value", "after", "note")]
+        parts += scene["say"] + scene.get("lines", [])
+        parts += [str(i.get(k, "")) for i in scene.get("items", []) for k in ("label", "value")]
+        parts += [f"{m}월" for m in scene.get("months", [])]
+    return "\n".join(parts)
+
+
+def load(path):
+    script = json.loads(Path(path).read_text(encoding="utf-8"))
+    post = (HERE.parent / script["post"]).read_text(encoding="utf-8")
+    script["section"] = re.search(r"^section:\s*([^#\n]+)", post, re.M)[1].strip()
+
+    problems = []
+    unknown = {s["type"] for s in script["scenes"]} - TYPES
+    if unknown:
+        problems.append(f"모르는 장면 종류: {sorted(unknown)}")
+    # 글에서 확인한 숫자만 영상에 쓴다
+    made_up = numbers(shown_text(script)) - numbers(post)
+    if made_up:
+        problems.append(f"글에 없는 숫자: {sorted(made_up)}")
+    if len(script["title"]) > 100:
+        problems.append("제목이 유튜브 한도 100자를 넘음")
+    if problems:
+        sys.exit(f"{path}\n- " + "\n- ".join(problems))
+    return script
+
+
+def narrate(script, wav_path):
+    import numpy as np
+    import soundfile
+    from supertonic import TTS
+
+    from speech import to_speech
+
+    tts = TTS(auto_download=True)
+    style = tts.get_voice_style(voice_name=script.get("voice", "F1"))
+    gap = lambda seconds: np.zeros(int(seconds * RATE), dtype=np.float32)
+    audio, lines, at = [], [], 0.0
+
+    def add(samples):
+        nonlocal at
+        audio.append(samples)
+        at += len(samples) / RATE
+
+    for scene in script["scenes"]:
+        scene["start"] = at
+        for text in scene["say"]:
+            wav, _ = tts.synthesize(to_speech(text), voice_style=style, lang="ko", total_steps=10, speed=1.1)
+            wav = np.asarray(wav, dtype=np.float32).reshape(-1)
+            loud = np.flatnonzero(np.abs(wav) > 0.01)
+            wav = wav[max(0, loud[0] - 1500):loud[-1] + 3000]
+            lines.append({"text": text, "start": at})
+            add(wav)
+            add(gap(0.18))
+        add(gap(0.3))
+        scene["length"] = at - scene["start"]
+    add(gap(0.5))
+    soundfile.write(wav_path, np.concatenate(audio), RATE)
+    return {"section": script["section"], "scenes": script["scenes"], "lines": lines, "length": at}
+
+
+def film(plan, wav_path, video_path):
+    from playwright.async_api import async_playwright
+
+    ffmpeg = subprocess.Popen(
+        ["ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(FPS), "-i", "-",
+         "-i", str(wav_path), "-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p",
+         "-af", "loudnorm=I=-14:TP=-1.5", "-ar", "48000", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+         "-c:v", "libx264", "-crf", "18", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(video_path)],
+        stdin=subprocess.PIPE)
+    async def render():
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
+            pages = [await browser.new_page(viewport={"width": 1080, "height": 1920}) for _ in range(3)]
+            for page in pages:
+                await page.goto((HERE / "video.html").as_uri())
+                layout = await page.evaluate("plan => setup(plan)", plan)
+            if layout["small"] or layout["long"]:
+                sys.exit(f"내용이 너무 많은 장면: {layout['small']}, 너무 긴 자막: {layout['long']}")
+
+            async def shoot(page, frame):
+                await page.evaluate("t => seek(t)", frame / FPS)
+                return await page.screenshot(type="jpeg", quality=93)
+
+            total = int(plan["length"] * FPS)
+            for first in range(0, total, len(pages)):
+                frames = range(first, min(first + len(pages), total))
+                for image in await asyncio.gather(*map(shoot, pages, frames)):
+                    ffmpeg.stdin.write(image)
+            await browser.close()
+
+    asyncio.run(render())
+    ffmpeg.stdin.close()
+    if ffmpeg.wait():
+        sys.exit("ffmpeg 인코딩 실패")
+
+
+def main(path):
+    script = load(path)
+    out = HERE / "out"
+    out.mkdir(exist_ok=True)
+    name = Path(path).stem
+    plan = narrate(script, out / f"{name}.wav")
+    film(plan, out / f"{name}.wav", out / f"{name}.mp4")
+    print(f"out/{name}.mp4 ({plan['length']:.1f}초)")
+
+
+if __name__ == "__main__":
+    for script_path in sys.argv[1:]:
+        main(script_path)
