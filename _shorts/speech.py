@@ -24,7 +24,8 @@ def sino(n):
         if power == 1 and chunk == 1:
             text = ""
         parts.insert(0, text + big[power])
-    return " ".join(parts)
+    # "삼만 오백"은 이어 읽으면 "삼천오백"처럼 들려서 사이를 띄운다
+    return re.sub(r"만 (?=[이오육][백십])", "만, ", " ".join(parts))
 
 
 def number(text):
