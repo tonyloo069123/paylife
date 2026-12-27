@@ -30,7 +30,9 @@
 
 장면 종류(`type`): `number` 큰 숫자, `text` 문장, `bars` 가로 막대, `columns` 세로 막대, `steps` 항목 설명, `versus` 두 값 비교, `checks` O/X 목록, `months` 달력, `formula` 계산식, `end` 마무리. 필드는 `scripts/`의 예시를 따라요.
 
-음성(`voice`): 여성 `F1`~`F5`, 남성 `M1`~`M5`. 음성 모델은 [Supertonic](https://github.com/supertone-inc/supertonic)이에요.
+음성(`voice`): 기본은 다정하고 차분한 여성 `F5`예요. 여성 `F1`~`F5`, 남성 `M1`~`M5` 중에서 고를 수 있어요. 음성 모델은 [Supertonic](https://github.com/supertone-inc/supertonic)이에요.
+
+배경음악은 `music.py`가 글마다 직접 만들어요. 남의 음원을 쓰지 않아요.
 
 ## 내 컴퓨터에서 만들기
 

@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -58,10 +59,11 @@ def narrate(script, wav_path):
     import soundfile
     from supertonic import TTS
 
+    from music import mix
     from speech import to_speech
 
     tts = TTS(auto_download=True)
-    style = tts.get_voice_style(voice_name=script.get("voice", "F1"))
+    style = tts.get_voice_style(voice_name=script.get("voice", "F5"))
     gap = lambda seconds: np.zeros(int(seconds * RATE), dtype=np.float32)
     audio, lines, at = [], [], 0.0
 
@@ -73,7 +75,7 @@ def narrate(script, wav_path):
     for scene in script["scenes"]:
         scene["start"] = at
         for text in scene["say"]:
-            wav, _ = tts.synthesize(to_speech(text), voice_style=style, lang="ko", total_steps=10, speed=1.1)
+            wav, _ = tts.synthesize(to_speech(text), voice_style=style, lang="ko", total_steps=10, speed=1.05)
             wav = np.asarray(wav, dtype=np.float32).reshape(-1)
             loud = np.flatnonzero(np.abs(wav) > 0.01)
             wav = wav[max(0, loud[0] - 1500):loud[-1] + 3000]
@@ -83,7 +85,8 @@ def narrate(script, wav_path):
         add(gap(0.3))
         scene["length"] = at - scene["start"]
     add(gap(0.5))
-    soundfile.write(wav_path, np.concatenate(audio), RATE)
+    # 글마다 다른 배경음악이 나오도록 글 이름으로 고른다
+    soundfile.write(wav_path, mix(np.concatenate(audio), zlib.crc32(script["post"].encode())), RATE)
     return {"section": script["section"], "scenes": script["scenes"], "lines": lines, "length": at}
 
 
