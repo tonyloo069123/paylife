@@ -4,7 +4,7 @@
 
 ## 매일 흐름
 
-1. 글이 발행되면 그 글로 대본 `scripts/YYYY-MM-DD-슬러그.json`을 쓰고 `영상:` PR을 열어요.
+1. 글이 발행되면 그 글로 대본 `scripts/YYYY-MM-DD-슬러그.json`을 쓰고, 같은 이름의 음성을 `voices/`에 만들어 `영상:` PR을 열어요.
 2. 영상을 보고 **Merge**(올리기) 또는 **Close**(버리기)를 눌러요.
 3. Merge하면 GitHub Actions가 영상을 만들어 Buffer에 넘기고, 그날 저녁 6시(한국 시간)에 두 곳에 올라가요. 6시가 지났으면 바로 올라가요.
 
@@ -26,11 +26,11 @@
 - 편마다 질문과 장면 순서를 다르게 해요. 앞의 세 편과 같은 장면 순서는 쓰지 않아요.
 - `say`는 한 문장씩 나눠요. 화면 글자를 그대로 읽지 말고 이유나 뜻을 말해요.
 - `WRITING_GUIDE.md`의 '하지 않는 것'을 영상에도 똑같이 지켜요. 기준 시점과 공식 기관 확인 안내를 넣어요.
-- AI 음성을 썼다는 안내는 게시글에 자동으로 붙어요. 음성 모델의 사용 조건이라 지우지 않아요.
+- AI 음성을 썼다는 안내는 게시글에 자동으로 붙어요. 지우지 않아요.
 
 장면 종류(`type`): `number` 큰 숫자, `text` 문장, `bars` 가로 막대, `columns` 세로 막대, `steps` 항목 설명, `versus` 두 값 비교, `checks` O/X 목록, `months` 달력, `formula` 계산식, `end` 마무리. 필드는 `scripts/`의 예시를 따라요.
 
-음성(`voice`): 기본은 다정하고 차분한 여성 `F5`예요. 여성 `F1`~`F5`, 남성 `M1`~`M5` 중에서 고를 수 있어요. 음성 모델은 [Supertonic](https://github.com/supertone-inc/supertonic)이에요.
+음성은 `voice.wav`의 목소리를 본떠서 매번 같은 사람처럼 들려요. 이 목소리는 AI로 디자인한 것이고 실제 사람의 목소리가 아니에요. 음성 모델은 [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)예요.
 
 배경음악은 `music.py`가 글마다 직접 만들어요. 남의 음원을 쓰지 않아요.
 
@@ -38,6 +38,9 @@
 
 ```
 cd _shorts
-pip install -r requirements.txt && npm ci && playwright install chromium
+pip install -r requirements-voice.txt && npm ci && playwright install chromium
+python voice.py scripts/2026-12-28-car-tax-annual-prepayment-discount.json   # 대본의 say를 고쳤을 때만. 10분쯤 걸려요
 python make.py scripts/2026-12-28-car-tax-annual-prepayment-discount.json
 ```
+
+`voice.py`는 읽은 소리를 다시 받아써서 숫자가 대본과 같은지 확인하고, 다르면 다시 읽어요. `확인 필요`가 나온 문장은 표현을 바꿔서 다시 돌려요.

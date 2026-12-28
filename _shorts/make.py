@@ -1,4 +1,4 @@
-"""대본(scripts/*.json)을 음성과 자막이 들어간 세로 영상으로 만든다.
+"""대본(scripts/*.json)과 음성(voices/*)을 자막이 들어간 세로 영상으로 만든다.
 
 python make.py scripts/2026-12-28-car-tax.json   ->  out/2026-12-28-car-tax.mp4
 """
@@ -11,9 +11,14 @@ import sys
 import zlib
 from pathlib import Path
 
+import numpy as np
+import soundfile
+
+from music import mix
+
 HERE = Path(__file__).parent
 FPS = 30
-RATE = 44100
+RATE = 48000
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 TYPES = {"number", "text", "bars", "columns", "steps", "versus", "checks", "months", "formula", "end"}
 AI_NOTICE = "이 영상은 AI의 도움을 받아 만들었고, 음성은 AI가 만든 목소리예요."
@@ -54,17 +59,12 @@ def load(path):
     return script
 
 
-def narrate(script, wav_path):
-    import numpy as np
-    import soundfile
-    from supertonic import TTS
-
-    from music import mix
-    from speech import to_speech
-
-    tts = TTS(auto_download=True)
-    style = tts.get_voice_style(voice_name=script.get("voice", "F5"))
-    gap = lambda seconds: np.zeros(int(seconds * RATE), dtype=np.float32)
+def narrate(script, name, wav_path):
+    """voices/에 저장된 문장들을 장면에 맞춰 이어 붙이고 배경음악을 깐다."""
+    voice, _ = soundfile.read(HERE / "voices" / f"{name}.ogg", dtype="float32")
+    cues = json.loads((HERE / "voices" / f"{name}.json").read_text(encoding="utf-8"))
+    if [c["text"] for c in cues] != [t for s in script["scenes"] for t in s["say"]]:
+        sys.exit("음성이 대본과 달라요. voice.py를 다시 돌리세요.")
     audio, lines, at = [], [], 0.0
 
     def add(samples):
@@ -72,19 +72,20 @@ def narrate(script, wav_path):
         audio.append(samples)
         at += len(samples) / RATE
 
+    def pause(seconds):
+        add(np.zeros(int(seconds * RATE), dtype=np.float32))
+
+    cues = iter(cues)
     for scene in script["scenes"]:
         scene["start"] = at
-        for text in scene["say"]:
-            wav, _ = tts.synthesize(to_speech(text), voice_style=style, lang="ko", total_steps=10, speed=1.05)
-            wav = np.asarray(wav, dtype=np.float32).reshape(-1)
-            loud = np.flatnonzero(np.abs(wav) > 0.01)
-            wav = wav[max(0, loud[0] - 1500):loud[-1] + 3000]
-            lines.append({"text": text, "start": at})
-            add(wav)
-            add(gap(0.18))
-        add(gap(0.3))
+        for _ in scene["say"]:
+            cue = next(cues)
+            lines.append({"text": cue["text"], "start": at})
+            add(voice[round(cue["from"] * RATE):round(cue["to"] * RATE)])
+            pause(0.12)
+        pause(0.2)
         scene["length"] = at - scene["start"]
-    add(gap(0.5))
+    pause(0.5)
     # 글마다 다른 배경음악이 나오도록 글 이름으로 고른다
     soundfile.write(wav_path, mix(np.concatenate(audio), zlib.crc32(script["post"].encode())), RATE)
     return {"section": script["section"], "scenes": script["scenes"], "lines": lines, "length": at}
@@ -131,7 +132,7 @@ def main(path):
     out = HERE / "out"
     out.mkdir(exist_ok=True)
     name = Path(path).stem
-    plan = narrate(script, out / f"{name}.wav")
+    plan = narrate(script, name, out / f"{name}.wav")
     film(plan, out / f"{name}.wav", out / f"{name}.mp4")
     print(f"out/{name}.mp4 ({plan['length']:.1f}초)")
 
