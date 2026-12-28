@@ -11,7 +11,7 @@
 - [x] 알뜰폰으로 바꾸면 통신비가 얼마나 줄까 | /living/fixed-costs/
 - [x] 주 15시간 미만 알바는 주휴수당을 못 받나요? | /pay/weekly-holiday/
 - [x] 자동차세 연납 할인: 신청 기간과 방법 | /living/car-cost/
-- [ ] 퇴직금 평균임금에 상여금·연차수당 넣는 법 | /pay/severance/
+- [x] 퇴직금 평균임금에 상여금·연차수당 넣는 법 | /pay/severance/
 - [ ] 휴대폰 선택약정 할인 조건과 확인 방법 | /living/fixed-costs/
 - [ ] 월급에 주휴수당이 포함됐는지 확인하는 법(209시간의 의미) | /pay/weekly-holiday/
 - [ ] 자동차보험 주행거리 특약 할인 확인법 | /living/car-cost/
