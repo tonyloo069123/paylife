@@ -2,6 +2,7 @@
 import re
 
 DIGITS = "영일이삼사오육칠팔구"
+PHONE = "공일이삼사오육칠팔구"
 NATIVE = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열", "열한", "열두"]
 NATIVE_UNITS = "시간|개|명|번|가지|달|대|장|살|시"
 UNITS = {"cc": "씨씨", "km": "킬로미터", "kWh": "킬로와트시", "GB": "기가", "%": "퍼센트"}
@@ -24,8 +25,8 @@ def sino(n):
         if power == 1 and chunk == 1:
             text = ""
         parts.insert(0, text + big[power])
-    # "삼만 오백"은 이어 읽으면 "삼천오백"처럼 들려서 사이를 띄운다
-    return re.sub(r"만 (?=[이오육][백십])", "만, ", " ".join(parts))
+    # "만 칠백"은 이어 읽으면 "천칠백"처럼 들려서 사이를 띄운다
+    return re.sub(r"만 (?=[이삼사오육칠팔구]?[백십])", "만, ", " ".join(parts))
 
 
 def number(text):
@@ -37,7 +38,8 @@ def number(text):
 def to_speech(text):
     for word, spoken in WORDS.items():
         text = text.replace(word, spoken)
-    text = re.sub(r"\b1350\b", "일삼오공", text)
+    # 상담 전화번호는 한 자리씩 읽는다
+    text = re.sub(r"(?<![\d,.])(1350|1372)(?![\d,.]*\d|원|만)", lambda m: "".join(PHONE[int(d)] for d in m[1]), text)
     text = re.sub(r"\b6월", "유월", text)
     text = re.sub(r"\b10월", "시월", text)
     text = re.sub(r"\s*~\s*(?=\d)", "에서 ", text)
@@ -51,6 +53,6 @@ def to_speech(text):
     def spell(m):
         after = m.string[m.end():m.end() + 1]
         unit = UNITS.get(m[2], "")
-        return number(m[1]) + (" " + unit if unit else " " if "가" <= after <= "힣" and after != "월" else "")
+        return number(m[1]) + (" " + unit if unit else " " if "가" <= after <= "힣" and after not in "월로" else "")
 
     return re.sub(pattern, spell, text)

@@ -24,13 +24,13 @@ jobs:
     timeout-minutes: 30
     env:
       GH_EVENT: ${{ github.event_name }}
-      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
       CHOSEN: ${{ inputs.script }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      # 새로 추가된 대본만 만든다. 이미 넣은 대본을 고쳐도 다시 들어가지 않는다
+      # 이번에 새로 추가된 대본만 만든다. 이미 넣은 대본을 고쳐도 다시 들어가지 않는다
       - name: 새 대본 찾기
         id: scripts
         run: |

@@ -29,6 +29,9 @@ SAMPLE_TEXT = to_speech("자동차세를 1월에 한 번에 내면, 1,998cc 차�
 def digits(text):
     """받아쓴 글과 대본의 숫자를 같은 꼴로 맞춘다. 예: 1만8,280원 -> 18280"""
     text = re.sub(r"(?<=\d)[,\s]+(?=\d{3}(?!\d))", "", text)
+    text = re.sub(r"(한|두|세|네|석) ?(?=시간|가지|곳|번|달|명)", lambda m: {"한": "1", "두": "2", "네": "4"}.get(m[1], "3"), text)
+    text = re.sub(r"(?<!\S)만\s*(?=\d)", "1만", text)
+    text = re.sub(r"(\d+0)([일이삼사오육칠팔구])(?=로)", lambda m: str(int(m[1]) + "일이삼사오육칠팔구".index(m[2]) + 1), text)
     text = re.sub(r"(\d+)만\s*(\d*)", lambda m: str(int(m[1]) * 10000 + int(m[2] or 0)), text)
     return sorted(re.findall(r"\d+(?:\.\d+)?", text))
 
@@ -59,34 +62,36 @@ class Narrator:
         segments, _ = self.ears.transcribe(resample(wav, RATE, 1)[::3], language="ko", beam_size=2)
         return "".join(s.text for s in segments)
 
-    def read(self, text):
-        """받아쓰기가 대본의 숫자와 맞을 때까지 다시 읽는다."""
-        spoken, best = to_speech(text), None
+    def read(self, texts):
+        """받아쓰기가 대본의 숫자와 맞을 때까지, 틀린 문장만 모아서 다시 읽는다."""
+        best = {}
         for seed in range(TRIES):
-            torch.manual_seed(seed)
-            wavs, rate = self.tts.generate_voice_clone(text=spoken, language="Korean", voice_clone_prompt=self.prompt)
-            wav = trim(resample(wavs[0], rate, SPEED))
-            heard = self.hear(wav)
-            score = SequenceMatcher(None, letters(text), letters(heard)).ratio() - (digits(text) != digits(heard))
-            if best is None or score > best[0]:
-                best = (score, wav, heard)
-            if score > 0.8:
+            left = [t for t in texts if t not in best or best[t][0] <= 0.8]
+            if not left:
                 break
-        score, wav, heard = best
-        print(f"{'확인 필요' if score <= 0.8 else '좋음'} | {text} | {heard}", flush=True)
-        return wav
+            torch.manual_seed(seed)
+            wavs, rate = self.tts.generate_voice_clone(
+                text=[to_speech(t) for t in left], language=["Korean"] * len(left), voice_clone_prompt=self.prompt * len(left))
+            for text, raw in zip(left, wavs):
+                wav = trim(resample(raw, rate, SPEED))
+                heard = self.hear(wav)
+                score = SequenceMatcher(None, letters(text), letters(heard)).ratio() - (digits(text) != digits(heard))
+                if text not in best or score > best[text][0]:
+                    best[text] = (score, wav, heard)
+        for text in texts:
+            score, _, heard = best[text]
+            print(f"{'확인 필요' if score <= 0.8 else '좋음'} | {text} | {heard}", flush=True)
+        return [best[t][1] for t in texts]
 
 
-def main(path):
+def main(path, narrator):
     script = load(path)
-    narrator = Narrator()
     clips, lines, at = [], [], 0
-    for scene in script["scenes"]:
-        for text in scene["say"]:
-            wav = narrator.read(text)
-            lines.append({"text": text, "from": at / RATE, "to": (at + len(wav)) / RATE})
-            clips.append(wav)
-            at += len(wav)
+    texts = [t for scene in script["scenes"] for t in scene["say"]]
+    for text, wav in zip(texts, narrator.read(texts)):
+        lines.append({"text": text, "from": at / RATE, "to": (at + len(wav)) / RATE})
+        clips.append(wav)
+        at += len(wav)
     out = HERE / "voices"
     out.mkdir(exist_ok=True)
     name = Path(path).stem
@@ -95,5 +100,6 @@ def main(path):
 
 
 if __name__ == "__main__":
+    voice = Narrator()
     for script_path in sys.argv[1:]:
-        main(script_path)
+        main(script_path, voice)
