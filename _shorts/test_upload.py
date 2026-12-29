@@ -69,7 +69,7 @@ class UploadTest(unittest.TestCase):
                 return {"id": payload["id"]}
             self.assertEqual(args[0], "config")
 
-        with mock.patch.object(upload, "buffer", fake):
+        with mock.patch.object(upload, "buffer", fake), mock.patch.object(upload.time, "sleep"):
             try:
                 upload.publish(SCRIPT)
             except SystemExit:
@@ -80,6 +80,7 @@ class UploadTest(unittest.TestCase):
         result, edits = self.run_publish("draft")
         self.assertEqual((result, [(e["id"], e["mode"]) for e in edits]), ("게시", [("yt0", "shareNow"), ("ig0", "shareNow")]))
         self.assertEqual(self.run_publish("sent"), ("게시", []))
+        self.assertEqual(len(self.run_publish("error")[1]), 2)
 
     def test_does_not_publish_when_unsure_which(self):
         self.assertEqual(self.run_publish(), ("멈춤", []))

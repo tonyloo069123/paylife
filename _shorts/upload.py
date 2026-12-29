@@ -109,7 +109,7 @@ def publish(path):
     failed = False
     waiting = dict(channels)
     for service, (post,) in posts.items():
-        if post["status"] != "draft":
+        if post["status"] not in ("draft", "error"):  # 실패한 글은 다시 시도한다
             continue
         try:
             payload = draft_payload(service, channels[service], script, None)
@@ -122,6 +122,7 @@ def publish(path):
             failed = True
             del waiting[service]
             print(f"::error::{service}: {error}")
+    time.sleep(20)  # 방금 다시 시도한 글이 아직 실패로 보일 수 있다
     for _ in range(40):
         for service, channel_id in list(waiting.items()):
             post = same_posts(organization, channel_id, script)[0]
