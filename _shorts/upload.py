@@ -80,10 +80,15 @@ def check():
         state = {k: c.get(k) for k in ("type", "timezone", "isDisconnected", "isLocked", "isQueuePaused")}
         state["schedule"] = {d["day"]: d["times"] for d in c.get("postingSchedule") or [] if d["times"] and not d.get("paused")}
         state["limits_today_tomorrow"] = limits.get(c["id"])
-        sent = buffer("posts", "list", "--limit", "10", "--fields", "items.{status,sentAt}", payload={
-            "organizationId": organization, "filter": {"channelIds": [c["id"]], "status": ["sent", "sending", "scheduled", "error"]}})
-        state["recent"] = [(p["status"], p["sentAt"]) for p in sent["items"]]
-        print(f"::notice::{c['service']} 연결됨 {json.dumps(state)}")
+        sent = buffer("posts", "list", "--limit", "30", "--fields", "items.{status,sentAt,dueAt,text,externalLink,via}", payload={
+            "organizationId": organization, "filter": {"channelIds": [c["id"]], "status": ["draft", "sent", "sending", "scheduled", "error"]}})
+        titles = {json.loads(f.read_text(encoding="utf-8"))["title"] for f in (HERE / "scripts").glob("*.json")}
+        state["recent"] = []
+        for p in sent["items"]:
+            title = (p["text"] or "").split("\n")[0]  # 우리 영상이 아닌 비공개 글의 제목은 찍지 않는다
+            shown = title if title in titles or p["status"] == "sent" else "다른 글"
+            state["recent"].append([p["status"], p["sentAt"] or p["dueAt"], shown, p["externalLink"], p["via"]])
+        print(f"::notice::{c['service']} 연결됨 {json.dumps(state, ensure_ascii=False)}")
 
 
 def same_posts(organization, channel_id, script):
@@ -97,7 +102,9 @@ def same_posts(organization, channel_id, script):
 
 
 def publish(path):
-    """이미 있는 초안을 게시한다. publish/의 파일에 시각이 적혀 있으면 그때로 예약한다. 새 글을 만들지 않으므로 같은 영상이 두 번 올라가지 않는다."""
+    """초안을 새로 만든 영상으로 바꿔 게시한다. publish/의 파일에 시각이 적혀 있으면 그때로 예약한다.
+
+    초안이 없으면 만든다. 이미 예약했거나 올라간 영상은 건드리지 않는다."""
     script = load(path)
     note = sorted((HERE / "publish").glob(f"{Path(path).stem}*"))[-1].read_text(encoding="utf-8")
     due = re.search(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+09:00", note)
@@ -109,18 +116,21 @@ def publish(path):
         sys.exit("채널이 연결돼 있지 않아서 게시하지 않았어요.")
     posts = {s: same_posts(organization, c, script) for s, c in channels.items()}
     for service, same in posts.items():
-        if len(same) != 1:
+        if len(same) > 1:
             sys.exit(f"{service}에 같은 제목의 글이 {len(same)}개라서 게시하지 않았어요.")
     failed = False
     waiting = dict(channels)
-    for service, (post,) in posts.items():
-        if post["status"] not in ("draft", "error"):  # 실패한 글은 다시 시도한다
+    for service, same in posts.items():
+        if same and same[0]["status"] not in ("draft", "error"):  # 실패한 글은 다시 시도한다
             continue
         try:
-            payload = draft_payload(service, channels[service], script, None)
-            result = buffer("posts", "edit", payload={
-                "id": post["id"], "schedulingType": "automatic", "saveToDraft": False,
-                "metadata": payload["metadata"], **({"mode": "customScheduled", "dueAt": due[0]} if due else {"mode": "shareNow"})})
+            asset = buffer("assets", "upload", str(HERE / "out" / f"{Path(path).stem}.mp4"))[0]["id"]
+            payload = draft_payload(service, channels[service], script, asset) | {"saveToDraft": False}
+            payload |= {"mode": "customScheduled", "dueAt": due[0]} if due else {"mode": "shareNow"}
+            if same:
+                del payload["channelId"]
+                payload["id"] = same[0]["id"]
+            result = buffer("posts", "edit" if same else "create", payload=payload)
             if not result.get("post", result).get("id"):
                 raise RuntimeError(json.dumps(result, ensure_ascii=False))
         except RuntimeError as error:
@@ -130,7 +140,7 @@ def publish(path):
     time.sleep(20)  # 방금 다시 시도한 글이 아직 실패로 보일 수 있다
     for _ in range(40):
         for service, channel_id in list(waiting.items()):
-            post = same_posts(organization, channel_id, script)[0]
+            post = (same_posts(organization, channel_id, script) or [{"status": "아직 없음"}])[0]
             if due and post["status"] == "scheduled":
                 print(f"::notice::{service} 예약됨 {due[0]}")
                 del waiting[service]

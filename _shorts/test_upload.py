@@ -63,6 +63,13 @@ class UploadTest(unittest.TestCase):
                 return {"items": [{"id": "yt", "service": "youtube"}, {"id": "ig", "service": "instagram"}]}
             if args[:2] == ("posts", "list"):
                 return {"items": posts[payload["filter"]["channelIds"][0]]}
+            if args[:2] == ("assets", "upload"):
+                return [{"id": "asset"}]
+            if args[:2] == ("posts", "create"):
+                edits.append(payload)
+                posts[payload["channelId"]].append({"id": "new", "text": payload["text"], "status": "scheduled" if "dueAt" in payload else "sent",
+                                                    "externalLink": "https://example.com"})
+                return {"id": "new"}
             if args[:2] == ("posts", "edit"):
                 edits.append(payload)
                 next(p for ps in posts.values() for p in ps if p["id"] == payload["id"])["status"] = "scheduled" if "dueAt" in payload else "sent"
@@ -90,8 +97,11 @@ class UploadTest(unittest.TestCase):
         self.assertEqual((result, edit["mode"], edit["dueAt"]), ("게시", "customScheduled", "2099-01-01T19:00:00+09:00"))
         self.assertEqual(self.run_publish("draft", note="2020-01-01T19:00:00+09:00"), ("멈춤", []))
 
+    def test_creates_the_post_when_the_draft_was_deleted(self):
+        result, edits = self.run_publish()
+        self.assertEqual((result, [e["channelId"] for e in edits]), ("게시", ["yt"]))
+
     def test_does_not_publish_when_unsure_which(self):
-        self.assertEqual(self.run_publish(), ("멈춤", []))
         self.assertEqual(self.run_publish("draft", "draft"), ("멈춤", []))
 
     def test_rejects_numbers_missing_from_the_post(self):

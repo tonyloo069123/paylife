@@ -21,7 +21,7 @@ concurrency:
 jobs:
   video:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       GH_EVENT: ${{ github.event_name }}
       BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
@@ -43,9 +43,12 @@ jobs:
           # 운영자가 공개하라고 한 영상만 publish/에 대본과 같은 이름의 파일을 넣는다. 다시 시도할 때는 뒤에 .2를 붙인다
           if [ "$GH_EVENT" = pull_request ]; then
             publish=$(git diff --name-only --diff-filter=A "$BASE" HEAD -- '_shorts/publish/*')
-            echo "publish=$(echo $publish | sed -E 's|_shorts/publish/([^ .]+)[^ ]*|scripts/\1.json|g')" >> "$GITHUB_OUTPUT"
           fi
-          echo "files=$(echo $files | sed 's|_shorts/||g')" >> "$GITHUB_OUTPUT"
+          files=$(echo $files | sed 's|_shorts/||g')
+          publish=$(echo $publish | sed -E 's|_shorts/publish/([^ .]+)[^ ]*|scripts/\1.json|g')
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "make=$(echo $files $publish | tr ' ' '\n' | sort -u | xargs)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
@@ -70,13 +73,13 @@ jobs:
             python upload.py --check
           fi
       - name: 영상 만들기
-        if: steps.scripts.outputs.files
+        if: steps.scripts.outputs.make
         working-directory: _shorts
         env:
-          FILES: ${{ steps.scripts.outputs.files }}
+          FILES: ${{ steps.scripts.outputs.make }}
         run: python make.py $FILES
       - uses: actions/upload-artifact@v7
-        if: steps.scripts.outputs.files
+        if: steps.scripts.outputs.make
         with:
           name: shorts
           path: |
