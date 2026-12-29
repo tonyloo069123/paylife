@@ -53,7 +53,7 @@ jobs:
           playwright install --with-deps chromium
       - name: 검사
         working-directory: _shorts
-        run: python -m unittest
+        run: python -m unittest -b
       - name: Buffer 연결 확인
         working-directory: _shorts
         env:

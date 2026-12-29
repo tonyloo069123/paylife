@@ -18,7 +18,9 @@ POST_HOUR = 18  # 매일 저녁 6시. 이미 지났으면 바로 올린다
 
 
 def buffer(*args, payload=None):
-    command = ["npx", "buffer", *args, "--output", "json", "--timeout", "300000"]
+    command = ["npx", "buffer", *args, "--output", "json"]
+    if args[0] != "config":
+        command += ["--timeout", "300000"]
     if payload is not None:
         command += ["--json", json.dumps(payload, ensure_ascii=False)]
     result = subprocess.run(command, cwd=HERE, capture_output=True, text=True)
