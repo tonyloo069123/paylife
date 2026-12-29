@@ -80,14 +80,14 @@ def check():
         state = {k: c.get(k) for k in ("type", "timezone", "isDisconnected", "isLocked", "isQueuePaused")}
         state["schedule"] = {d["day"]: d["times"] for d in c.get("postingSchedule") or [] if d["times"] and not d.get("paused")}
         state["limits_today_tomorrow"] = limits.get(c["id"])
-        sent = buffer("posts", "list", "--limit", "30", "--fields", "items.{status,sentAt,dueAt,text,externalLink,via}", payload={
+        sent = buffer("posts", "list", "--limit", "30", "--fields", "items.{status,sentAt,dueAt,text,externalLink,via,error.message}", payload={
             "organizationId": organization, "filter": {"channelIds": [c["id"]], "status": ["draft", "sent", "sending", "scheduled", "error"]}})
         titles = {json.loads(f.read_text(encoding="utf-8"))["title"] for f in (HERE / "scripts").glob("*.json")}
         state["recent"] = []
         for p in sent["items"]:
             title = (p["text"] or "").split("\n")[0]  # 우리 영상이 아닌 비공개 글의 제목은 찍지 않는다
             shown = title if title in titles or p["status"] == "sent" else "다른 글"
-            state["recent"].append([p["status"], p["sentAt"] or p["dueAt"], shown, p["externalLink"], p["via"]])
+            state["recent"].append([p["status"], p["sentAt"] or p["dueAt"], shown, p["externalLink"], p["via"], (p.get("error") or {}).get("message")])
         print(f"::notice::{c['service']} 연결됨 {json.dumps(state, ensure_ascii=False)}")
 
 
