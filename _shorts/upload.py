@@ -1,5 +1,6 @@
 """완성된 영상을 Buffer를 거쳐 유튜브 숏츠와 인스타 릴스에 예약한다.
 
+BUFFER_API_KEY=... python upload.py --check          연결 상태만 확인
 BUFFER_API_KEY=... python upload.py scripts/2026-12-28-car-tax.json
 """
 import json
@@ -11,6 +12,7 @@ from pathlib import Path
 from make import AI_NOTICE, load
 
 HERE = Path(__file__).parent
+SERVICES = ("youtube", "instagram")
 KST = timezone(timedelta(hours=9))
 POST_HOUR = 18  # 매일 저녁 6시. 이미 지났으면 바로 올린다
 
@@ -49,22 +51,37 @@ def post_payload(service, channel_id, script, asset_id, now):
     return payload
 
 
-def main(path):
-    script = load(path)
-    video = HERE / "out" / f"{Path(path).stem}.mp4"
+def connect():
+    """Buffer 조직과 거기 연결된 유튜브·인스타 채널을 찾는다."""
     organizations = buffer("account", "--fields", "organizations.{id,name}")["organizations"]
     if len(organizations) != 1:
         sys.exit("Buffer 조직이 하나가 아니라서 어디에 올릴지 정할 수 없어요.")
     organization = organizations[0]["id"]
     buffer("config", "set", "organizationId", organization)
+    found = buffer("channels", "list", "--fields", "id,service,type,isDisconnected,isLocked,isQueuePaused",
+                   payload={"organizationId": organization})
+    channels = [c for c in (found["items"] if isinstance(found, dict) else found) if c["service"] in SERVICES]
+    for service in SERVICES:
+        if not any(c["service"] == service for c in channels):
+            print(f"::warning::Buffer에 {service} 채널이 없어요.")
+    return organization, channels
 
-    found = buffer("channels", "list", payload={"organizationId": organization})
-    channels = {c["service"]: c["id"] for c in (found["items"] if isinstance(found, dict) else found)
-                if c["service"] in ("youtube", "instagram")}
+
+def check():
+    """아무것도 올리지 않고 연결 상태만 본다. 기록이 공개되므로 계정 이름은 찍지 않는다."""
+    _, channels = connect()
+    for c in channels:
+        state = {k: c.get(k) for k in ("type", "isDisconnected", "isLocked", "isQueuePaused")}
+        print(f"::notice::{c['service']} 연결됨 {json.dumps(state)}")
+
+
+def main(path):
+    script = load(path)
+    video = HERE / "out" / f"{Path(path).stem}.mp4"
+    organization, found = connect()
+    channels = {c["service"]: c["id"] for c in found}
     if not channels:
         sys.exit("Buffer에 연결된 유튜브·인스타 채널이 없어요.")
-    for service in {"youtube", "instagram"} - set(channels):
-        print(f"::warning::Buffer에 {service} 채널이 없어서 건너뛰어요.")
 
     now = datetime.now(timezone.utc)
     asset = None
@@ -92,5 +109,8 @@ def main(path):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--check"]:
+        check()
+        sys.exit()
     for script_path in sys.argv[1:]:
         main(script_path)

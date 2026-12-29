@@ -54,6 +54,16 @@ jobs:
       - name: 검사
         working-directory: _shorts
         run: python -m unittest
+      - name: Buffer 연결 확인
+        working-directory: _shorts
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: |
+          if [ -z "$BUFFER_API_KEY" ]; then
+            echo "::warning::BUFFER_API_KEY가 아직 없어요."
+          else
+            python upload.py --check
+          fi
       - name: 영상 만들기
         if: steps.scripts.outputs.files
         working-directory: _shorts
