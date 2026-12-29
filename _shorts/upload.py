@@ -194,5 +194,12 @@ if __name__ == "__main__":
         check()
         sys.exit()
     action = publish if sys.argv[1:2] == ["--publish"] else main
+    problems = []
     for script_path in sys.argv[1 if action is main else 2:]:
-        action(script_path)
+        try:  # 한 편이 실패해도 나머지는 계속한다
+            action(script_path)
+        except SystemExit as error:
+            problems.append(f"{script_path}: {error}")
+    if problems:
+        print("::error::" + " / ".join(problems))
+        sys.exit(1)
