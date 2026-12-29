@@ -69,10 +69,19 @@ def connect():
 
 def check():
     """아무것도 올리지 않고 연결 상태만 본다. 기록이 공개되므로 계정 이름은 찍지 않는다."""
-    _, channels = connect()
+    organization, channels = connect()
+    limits = {}
+    for days in (0, 1):
+        date = (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
+        for item in buffer("dailyPostingLimits", "list", payload={"channelIds": [c["id"] for c in channels], "date": date}):
+            limits.setdefault(item["channelId"], []).append({k: item[k] for k in ("sent", "scheduled", "limit", "isAtLimit")})
     for c in channels:
         state = {k: c.get(k) for k in ("type", "timezone", "isDisconnected", "isLocked", "isQueuePaused")}
         state["schedule"] = {d["day"]: d["times"] for d in c.get("postingSchedule") or [] if d["times"] and not d.get("paused")}
+        state["limits_today_tomorrow"] = limits.get(c["id"])
+        sent = buffer("posts", "list", "--limit", "10", "--fields", "items.{status,sentAt}", payload={
+            "organizationId": organization, "filter": {"channelIds": [c["id"]], "status": ["sent", "sending", "scheduled", "error"]}})
+        state["recent"] = [(p["status"], p["sentAt"]) for p in sent["items"]]
         print(f"::notice::{c['service']} 연결됨 {json.dumps(state)}")
 
 
