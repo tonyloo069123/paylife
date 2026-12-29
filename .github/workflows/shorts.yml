@@ -40,6 +40,11 @@ jobs:
           else
             files=$(git diff --name-only --diff-filter=A "$BASE" HEAD -- '_shorts/scripts/*.json')
           fi
+          # 운영자가 공개하라고 한 영상만 publish/에 대본과 같은 이름의 빈 파일을 넣는다
+          if [ "$GH_EVENT" = pull_request ]; then
+            publish=$(git diff --name-only --diff-filter=A "$BASE" HEAD -- '_shorts/publish/*')
+            echo "publish=$(echo $publish | sed -E 's|_shorts/publish/([^ ]+)|scripts/\1.json|g')" >> "$GITHUB_OUTPUT"
+          fi
           echo "files=$(echo $files | sed 's|_shorts/||g')" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v7
         with:
@@ -87,3 +92,10 @@ jobs:
             exit 0
           fi
           python upload.py $FILES
+      - name: 공개하기로 한 초안 게시
+        if: steps.scripts.outputs.publish
+        working-directory: _shorts
+        env:
+          PUBLISH: ${{ steps.scripts.outputs.publish }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: python upload.py --publish $PUBLISH

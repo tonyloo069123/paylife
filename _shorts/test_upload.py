@@ -51,6 +51,40 @@ class UploadTest(unittest.TestCase):
             self.assertNotEqual(payload["mode"], "shareNow")
             self.assertNotIn("dueAt", payload)
 
+    def run_publish(self, *statuses):
+        title, edits = make.load(SCRIPT)["title"], []
+        posts = {c: [{"id": f"{c}{i}", "text": title + "\n\n본문", "status": st, "externalLink": "https://example.com"}
+                     for i, st in enumerate(statuses)] for c in ("yt", "ig")}
+
+        def fake(*args, payload=None):
+            if args[0] == "account":
+                return {"organizations": [{"id": "org"}]}
+            if args[:2] == ("channels", "list"):
+                return {"items": [{"id": "yt", "service": "youtube"}, {"id": "ig", "service": "instagram"}]}
+            if args[:2] == ("posts", "list"):
+                return {"items": posts[payload["filter"]["channelIds"][0]]}
+            if args[:2] == ("posts", "edit"):
+                edits.append(payload)
+                next(p for ps in posts.values() for p in ps if p["id"] == payload["id"])["status"] = "sent"
+                return {"id": payload["id"]}
+            self.assertEqual(args[0], "config")
+
+        with mock.patch.object(upload, "buffer", fake):
+            try:
+                upload.publish(SCRIPT)
+            except SystemExit:
+                return "멈춤", edits
+        return "게시", edits
+
+    def test_publishes_the_existing_draft_once(self):
+        result, edits = self.run_publish("draft")
+        self.assertEqual((result, [(e["id"], e["mode"]) for e in edits]), ("게시", [("yt0", "shareNow"), ("ig0", "shareNow")]))
+        self.assertEqual(self.run_publish("sent"), ("게시", []))
+
+    def test_does_not_publish_when_unsure_which(self):
+        self.assertEqual(self.run_publish(), ("멈춤", []))
+        self.assertEqual(self.run_publish("draft", "draft"), ("멈춤", []))
+
     def test_rejects_numbers_missing_from_the_post(self):
         script = json.loads(Path(SCRIPT).read_text(encoding="utf-8"))
         script["scenes"][0]["value"] = "99,999원"

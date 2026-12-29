@@ -1,11 +1,14 @@
-"""완성된 영상을 Buffer에 유튜브 숏츠와 인스타 릴스 초안으로 넣는다. 게시나 예약은 하지 않는다.
+"""완성된 영상을 Buffer에 유튜브 숏츠와 인스타 릴스 초안으로 넣는다.
+운영자가 공개하라고 한 영상만 --publish로 그 초안을 바로 게시한다.
 
 BUFFER_API_KEY=... python upload.py --check          연결 상태만 확인
 BUFFER_API_KEY=... python upload.py scripts/2026-12-28-car-tax.json
+BUFFER_API_KEY=... python upload.py --publish scripts/2026-12-28-car-tax.json
 """
 import json
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -73,6 +76,63 @@ def check():
         print(f"::notice::{c['service']} 연결됨 {json.dumps(state)}")
 
 
+def same_posts(organization, channel_id, script):
+    """이 채널에 최근 넣은 글 중 제목이 같은 것."""
+    start = datetime.now(timezone.utc) - timedelta(days=30)
+    recent = buffer("posts", "list", "--limit", "100", "--fields", "items.{id,text,status,externalLink,error.message}", payload={
+        "organizationId": organization,
+        "filter": {"channelIds": [channel_id], "createdAt": {"start": start.isoformat()},
+                   "status": ["draft", "needs_approval", "scheduled", "sending", "sent", "error"]}})
+    return [p for p in recent["items"] if (p["text"] or "").startswith(script["title"] + "\n")]
+
+
+def publish(path):
+    """이미 있는 초안을 게시한다. 새 글을 만들지 않으므로 같은 영상이 두 번 올라가지 않는다."""
+    script = load(path)
+    organization, found = connect()
+    channels = {c["service"]: c["id"] for c in found}
+    if set(channels) != set(SERVICES):
+        sys.exit("유튜브와 인스타 채널이 모두 연결돼 있지 않아서 게시하지 않았어요.")
+    posts = {s: same_posts(organization, c, script) for s, c in channels.items()}
+    for service, same in posts.items():
+        if len(same) != 1:
+            sys.exit(f"{service}에 같은 제목의 글이 {len(same)}개라서 게시하지 않았어요.")
+    failed = False
+    waiting = dict(channels)
+    for service, (post,) in posts.items():
+        if post["status"] != "draft":
+            continue
+        try:
+            payload = draft_payload(service, channels[service], script, None)
+            result = buffer("posts", "edit", payload={
+                "id": post["id"], "mode": "shareNow", "schedulingType": "automatic", "saveToDraft": False,
+                "metadata": payload["metadata"]})
+            if not result.get("post", result).get("id"):
+                raise RuntimeError(json.dumps(result, ensure_ascii=False))
+        except RuntimeError as error:
+            failed = True
+            del waiting[service]
+            print(f"::error::{service}: {error}")
+    for _ in range(40):
+        for service, channel_id in list(waiting.items()):
+            post = same_posts(organization, channel_id, script)[0]
+            if post["status"] == "sent" and post["externalLink"]:
+                print(f"::notice::{service} 게시됨 {post['externalLink']}")
+                del waiting[service]
+            elif post["status"] == "error":
+                failed = True
+                print(f"::error::{service} 게시 실패: {(post.get('error') or {}).get('message')}")
+                del waiting[service]
+        if not waiting:
+            break
+        time.sleep(15)
+    for service in waiting:
+        failed = True
+        print(f"::error::{service}: 10분 안에 게시가 끝나지 않았어요. Buffer에서 확인하세요.")
+    if failed:
+        sys.exit(1)
+
+
 def main(path):
     script = load(path)
     video = HERE / "out" / f"{Path(path).stem}.mp4"
@@ -81,16 +141,11 @@ def main(path):
     if not channels:
         sys.exit("Buffer에 연결된 유튜브·인스타 채널이 없어요.")
 
-    now = datetime.now(timezone.utc)
     asset = None
     failed = False
     for service, channel_id in channels.items():
         # 다시 실행해도 같은 영상을 두 번 넣지 않는다
-        recent = buffer("posts", "list", "--limit", "100", "--fields", "items.id,items.text", payload={
-            "organizationId": organization,
-            "filter": {"channelIds": [channel_id], "createdAt": {"start": (now - timedelta(days=30)).isoformat()},
-                       "status": ["draft", "needs_approval", "scheduled", "sending", "sent"]}})
-        if any((p["text"] or "").startswith(script["title"] + "\n") for p in recent["items"]):
+        if same_posts(organization, channel_id, script):
             print(f"::notice::{service}: 이미 넣은 영상이라 건너뛰어요.")
             continue
         try:
@@ -110,5 +165,6 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--check"]:
         check()
         sys.exit()
-    for script_path in sys.argv[1:]:
-        main(script_path)
+    action = publish if sys.argv[1:2] == ["--publish"] else main
+    for script_path in sys.argv[1 if action is main else 2:]:
+        action(script_path)
