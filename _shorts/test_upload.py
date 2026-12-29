@@ -1,7 +1,6 @@
 import json
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -9,7 +8,6 @@ import make
 import upload
 
 SCRIPT = str(next((Path(__file__).parent / "scripts").glob("*.json")))
-MORNING = datetime(2026, 12, 28, 0, 0, tzinfo=timezone.utc)  # 한국 시간 오전 9시
 
 
 class UploadTest(unittest.TestCase):
@@ -47,10 +45,11 @@ class UploadTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.run_upload(broken="yt")
 
-    def test_schedules_for_evening_or_posts_now(self):
-        script = make.load(SCRIPT)
-        self.assertEqual(upload.post_payload("youtube", "yt", script, "a", MORNING)["dueAt"], "2026-12-28T18:00:00+09:00")
-        self.assertEqual(upload.post_payload("youtube", "yt", script, "a", MORNING + timedelta(hours=10))["mode"], "shareNow")
+    def test_only_makes_drafts(self):
+        for payload in self.run_upload():
+            self.assertIs(payload["saveToDraft"], True)
+            self.assertNotEqual(payload["mode"], "shareNow")
+            self.assertNotIn("dueAt", payload)
 
     def test_rejects_numbers_missing_from_the_post(self):
         script = json.loads(Path(SCRIPT).read_text(encoding="utf-8"))

@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       script:
-        description: "다시 올릴 대본 (예: _shorts/scripts/2026-12-28-car-tax.json)"
+        description: "다시 넣을 대본 (예: _shorts/scripts/2026-12-28-car-tax.json)"
         required: true
 
 permissions:
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      # 새로 추가된 대본만 만든다. 이미 올린 대본을 고쳐도 다시 올라가지 않는다
+      # 새로 추가된 대본만 만든다. 이미 넣은 대본을 고쳐도 다시 들어가지 않는다
       - name: 새 대본 찾기
         id: scripts
         run: |
@@ -75,15 +75,15 @@ jobs:
         with:
           name: shorts
           path: _shorts/out/*.mp4
-      - name: 유튜브·인스타에 예약
-        if: steps.scripts.outputs.files && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: Buffer에 초안 넣기
+        if: steps.scripts.outputs.files
         working-directory: _shorts
         env:
           FILES: ${{ steps.scripts.outputs.files }}
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
         run: |
           if [ -z "$BUFFER_API_KEY" ]; then
-            echo "::warning::BUFFER_API_KEY가 없어서 영상만 만들고 올리지 않았어요."
+            echo "::warning::BUFFER_API_KEY가 없어서 영상만 만들고 초안은 넣지 않았어요."
             exit 0
           fi
           python upload.py $FILES

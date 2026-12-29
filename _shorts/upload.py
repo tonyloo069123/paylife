@@ -1,4 +1,4 @@
-"""완성된 영상을 Buffer를 거쳐 유튜브 숏츠와 인스타 릴스에 예약한다.
+"""완성된 영상을 Buffer에 유튜브 숏츠와 인스타 릴스 초안으로 넣는다. 게시나 예약은 하지 않는다.
 
 BUFFER_API_KEY=... python upload.py --check          연결 상태만 확인
 BUFFER_API_KEY=... python upload.py scripts/2026-12-28-car-tax.json
@@ -13,8 +13,6 @@ from make import AI_NOTICE, load
 
 HERE = Path(__file__).parent
 SERVICES = ("youtube", "instagram")
-KST = timezone(timedelta(hours=9))
-POST_HOUR = 18  # 매일 저녁 6시. 이미 지났으면 바로 올린다
 
 
 def buffer(*args, payload=None):
@@ -29,21 +27,18 @@ def buffer(*args, payload=None):
     return json.loads(result.stdout)
 
 
-def post_payload(service, channel_id, script, asset_id, now):
+def draft_payload(service, channel_id, script, asset_id):
     tags = " ".join("#" + t for t in script["hashtags"])
     text = f"{script['title']}\n\n{script['description']}\n\n{AI_NOTICE}\n\n{tags}"
     payload = {
         "channelId": channel_id,
         "schedulingType": "automatic",
+        "mode": "addToQueue",
+        "saveToDraft": True,  # 운영자가 Buffer에서 보고 직접 예약한다
         "aiAssisted": True,
         "text": text,
         "assets": [{"video": {"id": asset_id}}],
     }
-    due = now.astimezone(KST).replace(hour=POST_HOUR, minute=0, second=0, microsecond=0)
-    if due > now + timedelta(minutes=10):
-        payload |= {"mode": "customScheduled", "dueAt": due.isoformat()}
-    else:
-        payload["mode"] = "shareNow"
     if service == "youtube":
         payload["metadata"] = {"youtube": {
             "title": script["title"], "categoryId": "27", "type": "short",
@@ -60,7 +55,7 @@ def connect():
         sys.exit("Buffer 조직이 하나가 아니라서 어디에 올릴지 정할 수 없어요.")
     organization = organizations[0]["id"]
     buffer("config", "set", "organizationId", organization)
-    found = buffer("channels", "list", "--fields", "id,service,type,isDisconnected,isLocked,isQueuePaused",
+    found = buffer("channels", "list", "--fields", "id,service,type,timezone,isDisconnected,isLocked,isQueuePaused,postingSchedule.{day,times,paused}",
                    payload={"organizationId": organization})
     channels = [c for c in (found["items"] if isinstance(found, dict) else found) if c["service"] in SERVICES]
     for service in SERVICES:
@@ -73,7 +68,8 @@ def check():
     """아무것도 올리지 않고 연결 상태만 본다. 기록이 공개되므로 계정 이름은 찍지 않는다."""
     _, channels = connect()
     for c in channels:
-        state = {k: c.get(k) for k in ("type", "isDisconnected", "isLocked", "isQueuePaused")}
+        state = {k: c.get(k) for k in ("type", "timezone", "isDisconnected", "isLocked", "isQueuePaused")}
+        state["schedule"] = {d["day"]: d["times"] for d in c.get("postingSchedule") or [] if d["times"] and not d.get("paused")}
         print(f"::notice::{c['service']} 연결됨 {json.dumps(state)}")
 
 
@@ -89,20 +85,20 @@ def main(path):
     asset = None
     failed = False
     for service, channel_id in channels.items():
-        # 다시 실행해도 같은 영상을 두 번 올리지 않는다
-        recent = buffer("posts", "list", "--limit", "100", "--fields", "items.id,items.text,items.status", payload={
+        # 다시 실행해도 같은 영상을 두 번 넣지 않는다
+        recent = buffer("posts", "list", "--limit", "100", "--fields", "items.id,items.text", payload={
             "organizationId": organization,
-            "filter": {"channelIds": [channel_id], "startDate": (now - timedelta(days=30)).isoformat()}})
-        if any(p["text"].startswith(script["title"] + "\n") and p["status"] != "error" for p in recent["items"]):
-            print(f"{service}: 이미 올렸거나 예약된 영상이라 건너뛰어요.")
+            "filter": {"channelIds": [channel_id], "createdAt": {"start": (now - timedelta(days=30)).isoformat()},
+                       "status": ["draft", "needs_approval", "scheduled", "sending", "sent"]}})
+        if any((p["text"] or "").startswith(script["title"] + "\n") for p in recent["items"]):
+            print(f"::notice::{service}: 이미 넣은 영상이라 건너뛰어요.")
             continue
         try:
             asset = asset or buffer("assets", "upload", str(video))[0]["id"]
-            payload = post_payload(service, channel_id, script, asset, now)
-            result = buffer("posts", "create", payload=payload)
+            result = buffer("posts", "create", payload=draft_payload(service, channel_id, script, asset))
             if not result.get("post", result).get("id"):
                 raise RuntimeError(json.dumps(result, ensure_ascii=False))
-            print(f"{service}: {payload.get('dueAt', '바로')} 게시로 등록했어요. {json.dumps(result)[:200]}")
+            print(f"::notice::{service}: 초안으로 넣었어요. 상태: {result.get('post', result).get('status')}")
         except RuntimeError as error:
             failed = True
             print(f"::error::{service}: {error}")

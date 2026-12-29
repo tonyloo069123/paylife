@@ -1,14 +1,14 @@
 # 숏츠·릴스 자동 제작
 
-발행한 글 하나를 AI 음성이 들어간 세로 영상으로 만들고, 유튜브 숏츠와 인스타 릴스에 올려요. 이 폴더는 사이트에 게시되지 않아요.
+발행한 글을 AI 음성이 들어간 세로 영상으로 만들고, Buffer에 유튜브 숏츠와 인스타 릴스 **초안**으로 넣어요. 게시와 예약은 운영자가 Buffer에서 직접 해요. 이 폴더는 사이트에 게시되지 않아요.
 
-## 매일 흐름
+## 흐름
 
-1. 글이 발행되면 그 글로 대본 `scripts/YYYY-MM-DD-슬러그.json`을 쓰고, 같은 이름의 음성을 `voices/`에 만들어 `영상:` PR을 열어요.
-2. 영상을 보고 **Merge**(올리기) 또는 **Close**(버리기)를 눌러요.
-3. Merge하면 GitHub Actions가 영상을 만들어 Buffer에 넘기고, 그날 저녁 6시(한국 시간)에 두 곳에 올라가요. 6시가 지났으면 바로 올라가요.
+1. 발행한 글로 대본 `scripts/YYYY-MM-DD-슬러그.json`을 쓰고, 같은 이름의 음성을 `voices/`에 만들어 `영상:` PR을 열어요.
+2. PR이 열리면 GitHub Actions가 영상을 만들어 Buffer에 초안으로 넣어요. Merge는 대본을 보관하는 것이고, 게시와는 상관없어요.
+3. 운영자가 Buffer에서 초안을 보고 화요일이나 금요일 19:00(한국 시간)에 예약해요. 버리려면 초안을 지우고 PR을 Close해요.
 
-올라가기 전에는 Buffer에서 취소할 수 있어요. 실패하면 Actions → 숏츠·릴스 → Run workflow에 대본 경로를 넣어 다시 실행해요. 이미 예약된 채널은 건너뛰어요.
+같은 제목의 초안이나 게시물이 있으면 다시 넣지 않아요. 영상을 고쳐서 다시 넣으려면 Buffer에서 옛 초안을 먼저 지우고 Actions를 다시 실행해요.
 
 ## 처음 한 번
 
@@ -17,7 +17,7 @@
 3. [Buffer API 설정](https://publish.buffer.com/settings/api)에서 `account:read`, `posts:read`, `posts:write`, `assets:read`, `assets:write` 권한으로 키를 만든다.
 4. 저장소 Settings → Secrets and variables → Actions에 `BUFFER_API_KEY`라는 이름으로 넣는다. 키를 파일이나 대화에 적지 않는다.
 
-키가 없으면 영상만 만들고 올리지 않아요.
+키가 없으면 영상만 만들고 초안은 넣지 않아요.
 
 ## 대본 규칙
 
