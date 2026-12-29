@@ -32,6 +32,8 @@ def digits(text):
     text = re.sub(r"(한|두|세|네|석) ?(?=시간|가지|곳|번|달|명)", lambda m: {"한": "1", "두": "2", "네": "4"}.get(m[1], "3"), text)
     text = re.sub(r"(?<!\S)만\s*(?=\d)", "1만", text)
     text = re.sub(r"(\d+0)([일이삼사오육칠팔구])(?=로)", lambda m: str(int(m[1]) + "일이삼사오육칠팔구".index(m[2]) + 1), text)
+    text = re.sub(r"(?<!\S)([일이삼사오육칠팔구])(?=로 )", lambda m: str("일이삼사오육칠팔구".index(m[1]) + 1), text)
+    text = re.sub(r"(?<!\d)([1-9])천", r"\g<1>000", text)
     text = re.sub(r"(\d+)만\s*(\d*)", lambda m: str(int(m[1]) * 10000 + int(m[2] or 0)), text)
     return sorted(re.findall(r"\d+(?:\.\d+)?", text))
 
