@@ -53,6 +53,6 @@ def to_speech(text):
     def spell(m):
         after = m.string[m.end():m.end() + 1]
         unit = UNITS.get(m[2], "")
-        return number(m[1]) + (" " + unit if unit else " " if "가" <= after <= "힣" and after not in "월로" else "")
+        return number(m[1]) + (" " + unit if unit else " " if "가" <= after <= "힣" and after not in "월로만" else "")
 
     return re.sub(pattern, spell, text)
