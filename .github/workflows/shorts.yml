@@ -79,7 +79,9 @@ jobs:
         if: steps.scripts.outputs.files
         with:
           name: shorts
-          path: _shorts/out/*.mp4
+          path: |
+            _shorts/out/*.mp4
+            _shorts/out/*.png
       - name: Buffer에 초안 넣기
         if: steps.scripts.outputs.files
         working-directory: _shorts

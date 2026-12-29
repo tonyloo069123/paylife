@@ -40,7 +40,9 @@ def background(seconds, seed):
 def mix(voice, seed):
     """말할 때는 음악을 낮추고, 쉬는 사이에는 살짝 올린다."""
     window = int(0.25 * RATE)
-    level = np.convolve(np.abs(voice), np.ones(window) / window, "same")
+    total = np.concatenate([[0], np.cumsum(np.abs(voice), dtype=np.float64)])
+    end = np.arange(len(voice)) + (window - 1) // 2 + 1
+    level = (total[np.minimum(end, len(voice))] - total[np.maximum(end - window, 0)]) / window
     speaking = np.clip(level / (0.15 * np.abs(voice).max()), 0, 1)
     speech_rms = np.sqrt(np.mean(voice[np.abs(voice) > 0.01] ** 2))
     music = background(len(voice) / RATE, seed)

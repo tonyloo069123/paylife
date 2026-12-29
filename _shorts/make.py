@@ -1,6 +1,6 @@
-"""대본(scripts/*.json)과 음성(voices/*)을 자막이 들어간 세로 영상으로 만든다.
+"""대본(scripts/*.json)과 음성(voices/*)을 자막이 들어간 세로 영상과 커버로 만든다.
 
-python make.py scripts/2026-12-28-car-tax.json   ->  out/2026-12-28-car-tax.mp4
+python make.py scripts/2026-12-28-car-tax.json   ->  out/2026-12-28-car-tax.mp4, .png
 """
 import asyncio
 import json
@@ -31,6 +31,7 @@ def numbers(text):
 def shown_text(script):
     """영상과 게시글에 나오는 모든 글자."""
     parts = [script["title"], script["description"]]
+    parts += script["cover"].values()
     for scene in script["scenes"]:
         parts += [scene.get(k, "") for k in ("title", "value", "after", "note")]
         parts += scene["say"] + scene.get("lines", [])
@@ -91,6 +92,25 @@ def narrate(script, name, wav_path):
     return {"section": script["section"], "scenes": script["scenes"], "lines": lines, "length": at}
 
 
+def keep_inside(outside, where):
+    if outside:
+        sys.exit(f"{where}에 안전 영역 밖으로 나간 요소가 있어요: {outside}")
+
+
+def cover(script, image_path):
+    """인스타 커버. 1:1로 잘려도 글자가 다 보인다."""
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
+        page = browser.new_page(viewport={"width": 1080, "height": 1920})
+        page.goto((HERE / "video.html").as_uri())
+        page.evaluate("c => cover(c)", script["cover"])
+        keep_inside(page.evaluate("outside(135, 945)"), "커버")
+        page.screenshot(path=image_path)
+        browser.close()
+
+
 def film(plan, wav_path, video_path):
     from playwright.async_api import async_playwright
 
@@ -112,6 +132,7 @@ def film(plan, wav_path, video_path):
 
             async def shoot(page, frame):
                 await page.evaluate("t => seek(t)", frame / FPS)
+                keep_inside(await page.evaluate("outside(0, 1080)"), f"{frame / FPS:.1f}초")
                 return await page.screenshot(type="jpeg", quality=93)
 
             total = int(plan["length"] * FPS)
@@ -132,6 +153,7 @@ def main(path):
     out = HERE / "out"
     out.mkdir(exist_ok=True)
     name = Path(path).stem
+    cover(script, out / f"{name}.png")
     plan = narrate(script, name, out / f"{name}.wav")
     film(plan, out / f"{name}.wav", out / f"{name}.mp4")
     print(f"out/{name}.mp4 ({plan['length']:.1f}초)")

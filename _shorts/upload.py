@@ -1,11 +1,12 @@
-"""완성된 영상을 Buffer에 유튜브 숏츠와 인스타 릴스 초안으로 넣는다.
-운영자가 공개하라고 한 영상만 --publish로 그 초안을 바로 게시한다.
+"""완성된 영상을 Buffer에 유튜브 숏츠 초안으로 넣는다. 인스타는 운영자가 직접 올린다.
+운영자가 공개하라고 한 영상만 --publish로 그 초안을 게시하거나 예약한다.
 
 BUFFER_API_KEY=... python upload.py --check          연결 상태만 확인
 BUFFER_API_KEY=... python upload.py scripts/2026-12-28-car-tax.json
 BUFFER_API_KEY=... python upload.py --publish scripts/2026-12-28-car-tax.json
 """
 import json
+import re
 import subprocess
 import sys
 import time
@@ -15,7 +16,7 @@ from pathlib import Path
 from make import AI_NOTICE, load
 
 HERE = Path(__file__).parent
-SERVICES = ("youtube", "instagram")
+SERVICES = ("youtube",)  # 인스타는 운영자가 직접 올린다
 
 
 def buffer(*args, payload=None):
@@ -52,7 +53,7 @@ def draft_payload(service, channel_id, script, asset_id):
 
 
 def connect():
-    """Buffer 조직과 거기 연결된 유튜브·인스타 채널을 찾는다."""
+    """Buffer 조직과 거기 연결된 채널을 찾는다."""
     organizations = buffer("account", "--fields", "organizations.{id,name}")["organizations"]
     if len(organizations) != 1:
         sys.exit("Buffer 조직이 하나가 아니라서 어디에 올릴지 정할 수 없어요.")
@@ -96,12 +97,16 @@ def same_posts(organization, channel_id, script):
 
 
 def publish(path):
-    """이미 있는 초안을 게시한다. 새 글을 만들지 않으므로 같은 영상이 두 번 올라가지 않는다."""
+    """이미 있는 초안을 게시한다. publish/의 파일에 시각이 적혀 있으면 그때로 예약한다. 새 글을 만들지 않으므로 같은 영상이 두 번 올라가지 않는다."""
     script = load(path)
+    note = sorted((HERE / "publish").glob(f"{Path(path).stem}*"))[-1].read_text(encoding="utf-8")
+    due = re.search(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+09:00", note)
+    if due and datetime.fromisoformat(due[0]) < datetime.now(timezone.utc):
+        sys.exit("예약 시각이 이미 지났어요.")
     organization, found = connect()
     channels = {c["service"]: c["id"] for c in found}
     if set(channels) != set(SERVICES):
-        sys.exit("유튜브와 인스타 채널이 모두 연결돼 있지 않아서 게시하지 않았어요.")
+        sys.exit("채널이 연결돼 있지 않아서 게시하지 않았어요.")
     posts = {s: same_posts(organization, c, script) for s, c in channels.items()}
     for service, same in posts.items():
         if len(same) != 1:
@@ -114,8 +119,8 @@ def publish(path):
         try:
             payload = draft_payload(service, channels[service], script, None)
             result = buffer("posts", "edit", payload={
-                "id": post["id"], "mode": "shareNow", "schedulingType": "automatic", "saveToDraft": False,
-                "metadata": payload["metadata"]})
+                "id": post["id"], "schedulingType": "automatic", "saveToDraft": False,
+                "metadata": payload["metadata"], **({"mode": "customScheduled", "dueAt": due[0]} if due else {"mode": "shareNow"})})
             if not result.get("post", result).get("id"):
                 raise RuntimeError(json.dumps(result, ensure_ascii=False))
         except RuntimeError as error:
@@ -126,7 +131,10 @@ def publish(path):
     for _ in range(40):
         for service, channel_id in list(waiting.items()):
             post = same_posts(organization, channel_id, script)[0]
-            if post["status"] == "sent" and post["externalLink"]:
+            if due and post["status"] == "scheduled":
+                print(f"::notice::{service} 예약됨 {due[0]}")
+                del waiting[service]
+            elif post["status"] == "sent" and post["externalLink"]:
                 print(f"::notice::{service} 게시됨 {post['externalLink']}")
                 del waiting[service]
             elif post["status"] == "error":
@@ -149,7 +157,7 @@ def main(path):
     organization, found = connect()
     channels = {c["service"]: c["id"] for c in found}
     if not channels:
-        sys.exit("Buffer에 연결된 유튜브·인스타 채널이 없어요.")
+        sys.exit("Buffer에 연결된 채널이 없어요.")
 
     asset = None
     failed = False

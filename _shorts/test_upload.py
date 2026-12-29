@@ -34,14 +34,14 @@ class UploadTest(unittest.TestCase):
             upload.main(SCRIPT)
         return created
 
-    def test_posts_to_both_channels(self):
-        self.assertEqual([p["channelId"] for p in self.run_upload()], ["yt", "ig"])
+    def test_posts_only_to_youtube(self):
+        self.assertEqual([p["channelId"] for p in self.run_upload()], ["yt"])
 
     def test_does_not_post_twice(self):
         title = make.load(SCRIPT)["title"]
         self.assertEqual(self.run_upload([{"text": title + "\n\n본문", "status": "scheduled"}]), [])
 
-    def test_one_failed_channel_does_not_stop_the_other(self):
+    def test_failure_is_reported(self):
         with self.assertRaises(SystemExit):
             self.run_upload(broken="yt")
 
@@ -51,7 +51,7 @@ class UploadTest(unittest.TestCase):
             self.assertNotEqual(payload["mode"], "shareNow")
             self.assertNotIn("dueAt", payload)
 
-    def run_publish(self, *statuses):
+    def run_publish(self, *statuses, note="바로 공개"):
         title, edits = make.load(SCRIPT)["title"], []
         posts = {c: [{"id": f"{c}{i}", "text": title + "\n\n본문", "status": st, "externalLink": "https://example.com"}
                      for i, st in enumerate(statuses)] for c in ("yt", "ig")}
@@ -65,11 +65,14 @@ class UploadTest(unittest.TestCase):
                 return {"items": posts[payload["filter"]["channelIds"][0]]}
             if args[:2] == ("posts", "edit"):
                 edits.append(payload)
-                next(p for ps in posts.values() for p in ps if p["id"] == payload["id"])["status"] = "sent"
+                next(p for ps in posts.values() for p in ps if p["id"] == payload["id"])["status"] = "scheduled" if "dueAt" in payload else "sent"
                 return {"id": payload["id"]}
             self.assertEqual(args[0], "config")
 
-        with mock.patch.object(upload, "buffer", fake), mock.patch.object(upload.time, "sleep"):
+        with tempfile.TemporaryDirectory() as home, mock.patch.object(upload, "HERE", Path(home)), \
+                mock.patch.object(upload, "buffer", fake), mock.patch.object(upload.time, "sleep"):
+            (Path(home) / "publish").mkdir()
+            (Path(home) / "publish" / Path(SCRIPT).stem).write_text(note, encoding="utf-8")
             try:
                 upload.publish(SCRIPT)
             except SystemExit:
@@ -78,9 +81,14 @@ class UploadTest(unittest.TestCase):
 
     def test_publishes_the_existing_draft_once(self):
         result, edits = self.run_publish("draft")
-        self.assertEqual((result, [(e["id"], e["mode"]) for e in edits]), ("게시", [("yt0", "shareNow"), ("ig0", "shareNow")]))
+        self.assertEqual((result, [(e["id"], e["mode"]) for e in edits]), ("게시", [("yt0", "shareNow")]))
         self.assertEqual(self.run_publish("sent"), ("게시", []))
-        self.assertEqual(len(self.run_publish("error")[1]), 2)
+        self.assertEqual(len(self.run_publish("error")[1]), 1)
+
+    def test_schedules_when_a_time_is_given(self):
+        result, (edit,) = self.run_publish("draft", note="2099-01-01T19:00:00+09:00")
+        self.assertEqual((result, edit["mode"], edit["dueAt"]), ("게시", "customScheduled", "2099-01-01T19:00:00+09:00"))
+        self.assertEqual(self.run_publish("draft", note="2020-01-01T19:00:00+09:00"), ("멈춤", []))
 
     def test_does_not_publish_when_unsure_which(self):
         self.assertEqual(self.run_publish(), ("멈춤", []))
