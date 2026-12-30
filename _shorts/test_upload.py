@@ -72,7 +72,7 @@ class UploadTest(unittest.TestCase):
                 return {"id": "new"}
             if args[:2] == ("posts", "edit"):
                 edits.append(payload)
-                next(p for ps in posts.values() for p in ps if p["id"] == payload["id"])["status"] = "scheduled" if "dueAt" in payload else "sent"
+                next(p for ps in posts.values() for p in ps if p["id"] == payload["id"])["status"] = "draft" if payload["saveToDraft"] else "scheduled" if "dueAt" in payload else "sent"
                 return {"id": payload["id"]}
             self.assertEqual(args[0], "config")
 
@@ -96,6 +96,11 @@ class UploadTest(unittest.TestCase):
         result, (edit,) = self.run_publish("draft", note="2099-01-01T19:00:00+09:00")
         self.assertEqual((result, edit["mode"], edit["dueAt"]), ("게시", "customScheduled", "2099-01-01T19:00:00+09:00"))
         self.assertEqual(self.run_publish("draft", note="2020-01-01T19:00:00+09:00"), ("멈춤", []))
+
+    def test_puts_a_scheduled_post_back_to_draft(self):
+        result, (edit,) = self.run_publish("scheduled", note="초안으로 되돌리기")
+        self.assertEqual((result, edit), ("게시", {"id": "yt0", "saveToDraft": True}))
+        self.assertEqual(self.run_publish("sent", note="초안으로 되돌리기"), ("게시", []))
 
     def test_creates_the_post_when_the_draft_was_deleted(self):
         result, edits = self.run_publish()

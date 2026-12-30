@@ -104,10 +104,12 @@ def same_posts(organization, channel_id, script):
 def publish(path):
     """초안을 새로 만든 영상으로 바꿔 게시한다. publish/의 파일에 시각이 적혀 있으면 그때로 예약한다.
 
-    초안이 없으면 만든다. 이미 예약했거나 올라간 영상은 건드리지 않는다."""
+    초안이 없으면 만든다. 이미 올라간 영상은 건드리지 않는다. 예약한 영상은 시각만 옮긴다.
+    파일에 "초안"이라고 적혀 있으면 예약을 풀고 초안으로 되돌린다."""
     script = load(path)
     note = sorted((HERE / "publish").glob(f"{Path(path).stem}*"))[-1].read_text(encoding="utf-8")
     due = re.search(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+09:00", note)
+    hold = "초안" in note
     if due and datetime.fromisoformat(due[0]) < datetime.now(timezone.utc):
         sys.exit("예약 시각이 이미 지났어요.")
     organization, found = connect()
@@ -118,10 +120,19 @@ def publish(path):
     for service, same in posts.items():
         if len(same) > 1:
             sys.exit(f"{service}에 같은 제목의 글이 {len(same)}개라서 게시하지 않았어요.")
+    if hold:
+        for service, same in posts.items():
+            if same and same[0]["status"] == "scheduled":
+                buffer("posts", "edit", payload={"id": same[0]["id"], "saveToDraft": True})
+                same = same_posts(organization, channels[service], script)
+            status = same[0]["status"] if same else "없음"
+            print(f"::{'notice' if status in ('draft', '없음') else 'error'}::{service} 예약 풀기: {script['title']} 상태 {status}")
+        return
     failed = False
     waiting = dict(channels)
     for service, same in posts.items():
-        if same and same[0]["status"] not in ("draft", "error"):  # 실패한 글은 다시 시도한다
+        # 실패한 글은 다시 시도한다
+        if same and same[0]["status"] not in ("draft", "error") and not (due and same[0]["status"] == "scheduled"):
             continue
         try:
             asset = buffer("assets", "upload", str(HERE / "out" / f"{Path(path).stem}.mp4"))[0]["id"]
@@ -142,7 +153,7 @@ def publish(path):
         for service, channel_id in list(waiting.items()):
             post = (same_posts(organization, channel_id, script) or [{"status": "아직 없음"}])[0]
             if due and post["status"] == "scheduled":
-                print(f"::notice::{service} 예약됨 {due[0]}")
+                print(f"::notice::{service} 예약됨 {due[0]} {script['title']}")
                 del waiting[service]
             elif post["status"] == "sent" and post["externalLink"]:
                 print(f"::notice::{service} 게시됨 {post['externalLink']}")
