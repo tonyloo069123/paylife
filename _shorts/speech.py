@@ -39,7 +39,7 @@ def to_speech(text):
     for word, spoken in WORDS.items():
         text = text.replace(word, spoken)
     # 상담 전화번호는 한 자리씩 읽는다
-    text = re.sub(r"(?<![\d,.])(1350|1372)(?![\d,.]*\d|원|만)", lambda m: "".join(PHONE[int(d)] for d in m[1]), text)
+    text = re.sub(r"(?<![\d,.])(1350|1372|114)(?![\d,.]*\d|원|만)", lambda m: "".join(PHONE[int(d)] for d in m[1]), text)
     text = re.sub(r"\b6월", "유월", text)
     text = re.sub(r"\b10월", "시월", text)
     text = re.sub(r"\s*~\s*(?=\d)", "에서 ", text)
@@ -55,4 +55,6 @@ def to_speech(text):
         unit = UNITS.get(m[2], "")
         return number(m[1]) + (" " + unit if unit else " " if "가" <= after <= "힣" and after not in "월로만" else "")
 
-    return re.sub(pattern, spell, text)
+    text = re.sub(pattern, spell, text)
+    # "매달 만 사천 원"은 "매달만 사천 원"처럼 들려서 만 앞에서 쉰다
+    return re.sub(r"(?<=[가-힣]) 만,? (?=[일이삼사오육칠팔구]?[천백십])", ", 만 ", text)
