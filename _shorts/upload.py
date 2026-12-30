@@ -128,6 +128,13 @@ def publish(path):
             status = same[0]["status"] if same else "없음"
             print(f"::{'notice' if status in ('draft', '없음') else 'error'}::{service} 예약 풀기: {script['title']} 상태 {status}")
         return
+    # 운영자가 직접 올린 영상은 설명 첫 줄이 글 첫머리에 온다
+    opening = script["description"].split("\n")[0]
+    for service, channel_id in channels.items():
+        by_hand = buffer("posts", "list", "--limit", "100", "--fields", "items.{text,via}", payload={
+            "organizationId": organization, "filter": {"channelIds": [channel_id], "status": ["sent"]}})["items"]
+        if any(p["via"] == "network" and opening in (p["text"] or "") for p in by_hand):
+            sys.exit(f"{service}에 이미 직접 올린 영상이라 예약하지 않았어요.")
     failed = False
     waiting = dict(channels)
     for service, same in posts.items():

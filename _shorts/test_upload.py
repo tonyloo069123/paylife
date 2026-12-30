@@ -51,7 +51,7 @@ class UploadTest(unittest.TestCase):
             self.assertNotEqual(payload["mode"], "shareNow")
             self.assertNotIn("dueAt", payload)
 
-    def run_publish(self, *statuses, note="바로 공개"):
+    def run_publish(self, *statuses, note="바로 공개", by_hand=False):
         title, edits = make.load(SCRIPT)["title"], []
         posts = {c: [{"id": f"{c}{i}", "text": title + "\n\n본문", "status": st, "externalLink": "https://example.com"}
                      for i, st in enumerate(statuses)] for c in ("yt", "ig")}
@@ -61,6 +61,9 @@ class UploadTest(unittest.TestCase):
                 return {"organizations": [{"id": "org"}]}
             if args[:2] == ("channels", "list"):
                 return {"items": [{"id": "yt", "service": "youtube"}, {"id": "ig", "service": "instagram"}]}
+            if args[:2] == ("posts", "list") and payload["filter"]["status"] == ["sent"]:
+                text = make.load(SCRIPT)["description"]
+                return {"items": [{"text": text, "via": "network" if by_hand else "buffer"}]}
             if args[:2] == ("posts", "list"):
                 return {"items": posts[payload["filter"]["channelIds"][0]]}
             if args[:2] == ("assets", "upload"):
@@ -101,6 +104,9 @@ class UploadTest(unittest.TestCase):
         result, (edit,) = self.run_publish("scheduled", note="초안으로 되돌리기")
         self.assertEqual((result, edit), ("게시", {"id": "yt0", "saveToDraft": True}))
         self.assertEqual(self.run_publish("sent", note="초안으로 되돌리기"), ("게시", []))
+
+    def test_does_not_repeat_a_video_uploaded_by_hand(self):
+        self.assertEqual(self.run_publish("draft", by_hand=True), ("멈춤", []))
 
     def test_creates_the_post_when_the_draft_was_deleted(self):
         result, edits = self.run_publish()
