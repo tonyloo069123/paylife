@@ -13,7 +13,7 @@
 - [x] 자동차세 연납 할인: 신청 기간과 방법 | /living/car-cost/
 - [x] 퇴직금 평균임금에 상여금·연차수당 넣는 법 | /pay/severance/
 - [x] 휴대폰 선택약정 할인 조건과 확인 방법 | /living/fixed-costs/
-- [ ] 월급에 주휴수당이 포함됐는지 확인하는 법(209시간의 의미) | /pay/weekly-holiday/
+- [x] 월급에 주휴수당이 포함됐는지 확인하는 법(209시간의 의미) | /pay/weekly-holiday/
 - [ ] 자동차보험 주행거리 특약 할인 확인법 | /living/car-cost/
 - [ ] 퇴직금 지급 기한과 늦게 받을 때 할 수 있는 일 | /pay/severance/
 - [ ] 전기요금 누진 구간 확인하고 아끼는 법 | /living/fixed-costs/
