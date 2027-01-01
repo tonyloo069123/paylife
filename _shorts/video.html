@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<style>
+@font-face{font-family:P;font-weight:600;src:url(node_modules/pretendard/dist/public/static/Pretendard-SemiBold.otf)}
+@font-face{font-family:P;font-weight:800;src:url(node_modules/pretendard/dist/public/static/Pretendard-ExtraBold.otf)}
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:1920px;overflow:hidden;background:#ffe9a8;color:#1d3b2c;font:600 46px/1.4 P;letter-spacing:-.02em;word-break:keep-all;font-variant-numeric:tabular-nums}
+/* 인스타 웹은 가운데 1:1만 보여 준다. 글자와 캐릭터는 모두 세로 420~1500px 안에 둔다. 오른쪽 130px은 버튼 자리다 */
+#stage{position:absolute;left:80px;top:430px;width:850px;height:740px}
+.scene{display:none;width:850px;transform-origin:0 0}
+#bar{position:absolute;left:0;top:0;height:14px;background:#1f7a4d}
+#fish{position:absolute;left:0;top:0;width:270px;height:270px}
+/* 커버의 글자는 가로 135~945px 안에도 들어간다 */
+#cover{position:absolute;left:135px;top:450px;width:810px}#cover h1{font-size:104px;width:max-content;transform-origin:0 0}
+/* 끄리가 말하는 말풍선이 자막이다 */
+#caption{position:absolute;left:80px;top:1200px;width:590px;min-height:160px;max-height:290px;padding:26px 36px;border-radius:32px;background:#1d3b2c;color:#fffdf6;font:600 44px/1.34 P;display:flex;align-items:center}
+#caption::after{content:"";position:absolute;right:-26px;top:64px;border:16px solid transparent;border-left-color:#1d3b2c;border-right:0;border-left-width:28px}
+h1{font:800 84px/1.16 P;letter-spacing:-.045em;white-space:pre-line}
+.note{font-size:40px;color:#40604f;margin-top:24px}
+.big{font:800 190px/1.1 P;letter-spacing:-.05em;color:#c8402a;white-space:nowrap;width:max-content;margin-top:32px}.big small{font-size:.55em}
+.after{font:800 90px/1.18 P;letter-spacing:-.045em;margin-top:12px}
+.card{background:#fffdf6;border-radius:28px;padding:6px 44px;margin-top:32px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:20px 0;border-bottom:3px solid #e6e3d3}.row:last-child{border:0}
+.row span{flex-shrink:1}.row b{font:800 64px/1.2 P;letter-spacing:-.04em;white-space:nowrap}
+.stack{display:block}.stack span{color:#40604f;font-size:42px}.stack b{display:block;font-size:60px;white-space:normal}
+.row.bar{display:block;padding:14px 0}.bar div{display:flex;justify-content:space-between;align-items:baseline}.bar i{display:block;height:28px;margin-top:8px;border-radius:18px;background:#1f7a4d;transform-origin:0 0}
+.cols{display:flex;gap:26px;align-items:flex-end;height:440px;padding-top:20px}.cols>div{flex:1;text-align:center;font-size:42px}.cols b{font:800 40px P;letter-spacing:-.05em;white-space:nowrap}
+.cols i{display:block;margin:12px 0;border-radius:16px 16px 0 0;background:#9fcdb0;transform-origin:0 100%}.cols .hot i{background:#1f7a4d}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:40px}.vs div{padding:44px 30px;border-radius:28px;background:#fffdf6;text-align:center}.vs b{display:block;margin-top:12px;font:800 74px/1.3 P;letter-spacing:-.05em;white-space:nowrap;color:#c8402a}.vs .hot b{color:#1f7a4d}
+.mark{font:800 72px/1 P;width:70px;color:#1f7a4d}.no .mark{color:#c8402a}.check{justify-content:flex-start;font:800 54px/1.3 P;letter-spacing:-.03em;padding:18px 0}
+.cal{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;padding:32px 0}.cal div{height:112px;border-radius:20px;background:#efecdc;display:grid;place-items:center;font-size:42px}.cal .on{background:#1f7a4d;color:#fff}
+.formula div{padding:16px 0;font:800 68px/1.25 P;letter-spacing:-.04em}.formula .result{color:#c8402a;font-size:92px;border-top:4px solid #1d3b2c}
+.sub{font-size:52px;margin-top:40px}.sub b{font-weight:800;color:#1f7a4d}
+</style>
+<div id="stage"></div><div id="caption"></div><img id="fish" src="fish.svg"><div id="bar"></div>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]))
+const amount = s => parseFloat(String(s).replace(/[^\d.]/g, ''))
+const split = s => { const [, head, tail] = String(s).match(/^([^\d]*[\d,.]+)(.*)$/) || [, s, '']; return `${esc(head)}<small>${esc(tail)}</small>` }
+const max = items => Math.max(...items.map(i => amount(i.value)))
+// data-in: 차례로 나타나는 요소, data-grow: 자라나는 막대
+const card = html => `<div class="card">${html}</div>`
+const layouts = {
+  number: s => `<div class="big">${split(s.value)}</div>${s.after ? `<div class="after">${esc(s.after)}</div>` : ''}`,
+  text: () => '',
+  bars: s => card(s.items.map(i => `<div class="row bar" data-in><div>${esc(i.label)}<b>${esc(i.value)}</b></div><i data-grow="X" style="width:${amount(i.value) / max(s.items) * 100}%"></i></div>`).join('')),
+  columns: s => card(`<div class="cols">${s.items.map(i => `<div data-in class="${i.hot ? 'hot' : ''}"><b>${esc(i.value)}</b><i data-grow="Y" style="height:${amount(i.value) / max(s.items) * 260}px"></i>${esc(i.label)}</div>`).join('')}</div>`),
+  steps: s => card(s.items.map(i => `<div class="row stack" data-in><span>${esc(i.label)}</span><b>${esc(i.value)}</b></div>`).join('')),
+  versus: s => `<div class="vs">${s.items.map(i => `<div data-in class="${i.hot ? 'hot' : ''}">${esc(i.label)}<b>${esc(i.value)}</b></div>`).join('')}</div>`,
+  checks: s => card(s.items.map(i => `<div class="row check ${i.ok ? '' : 'no'}" data-in><span class="mark">${i.ok ? 'O' : 'X'}</span>${esc(i.label)}</div>`).join('')),
+  months: s => card(`<div class="cal">${Array.from({length: 12}, (_, m) => `<div class="${s.months.includes(m + 1) ? 'on' : ''}">${m + 1}월</div>`).join('')}</div>`),
+  formula: s => card(`<div class="formula">${s.lines.map((l, i) => `<div data-in class="${i == s.lines.length - 1 ? 'result' : ''}">${esc(l)}</div>`).join('')}</div>`),
+  end: () => `<p class="sub">프로필 링크에서<br><b>월급 쪽지</b> 무료 구독</p>`,
+}
+const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3)
+let plan, nodes
+window.setup = async p => {
+  plan = p
+  await Promise.all([600, 800].map(w => document.fonts.load(`${w} 40px P`, '가')))
+  await document.getElementById('fish').decode()
+  nodes = p.scenes.map(s => {
+    const el = document.createElement('div')
+    el.className = 'scene'
+    el.innerHTML = `<h1>${esc(s.title)}</h1>${layouts[s.type](s)}${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}`
+    document.getElementById('stage').append(el)
+    el.style.display = 'block'
+    const big = el.querySelector('.big')
+    if (big && big.offsetWidth > 850) big.style.fontSize = 190 * 850 / big.offsetWidth + 'px'
+    const fit = Math.min(1, 740 / el.scrollHeight, 850 / el.scrollWidth)
+    el.style.transform = `scale(${fit})`
+    el.style.display = 'none'
+    return {el, fit, items: [...el.querySelectorAll('[data-in]')]}
+  })
+  const box = document.getElementById('caption')
+  const long = p.lines.filter(l => { box.textContent = l.text; return box.scrollHeight > 290 }).map(l => l.text)
+  return {small: nodes.flatMap((n, i) => n.fit < .75 ? [i + 1] : []), long}
+}
+window.seek = t => {
+  let k = plan.scenes.findLastIndex(s => t >= s.start)
+  const scene = plan.scenes[k], {el, items} = nodes[k], u = t - scene.start
+  nodes.forEach((n, i) => n.el.style.display = i == k ? 'block' : 'none')
+  items.forEach((x, i) => {
+    const at = .2 + i * Math.min(1.2, scene.length * .6 / items.length), v = ease((u - at) / .4)
+    x.style.opacity = v
+    x.style.transform = `translateY(${(1 - v) * 30}px)`
+    const bar = x.querySelector('[data-grow]')
+    if (bar) bar.style.transform = `scale${bar.dataset.grow}(${ease((u - at) / .7)})`
+  })
+  // 장면이 바뀔 때 한 번 폴짝 뛰고, 말하는 동안 살랑거린다
+  const hop = k > 0 ? 30 * Math.sin(Math.min(1, u / .5) * Math.PI) : 0
+  document.getElementById('fish').style.transform = `translate(690px,${1200 + 12 * Math.sin(t * 2.6) - hop}px) rotate(${3 * Math.sin(t * 2.1)}deg)`
+  document.getElementById('caption').textContent = plan.lines.findLast(l => t >= l.start)?.text ?? plan.lines[0].text
+  document.getElementById('bar').style.width = t / plan.length * 1080 + 'px'
+}
+window.cover = async c => {
+  await setup({scenes: [], lines: []})
+  document.getElementById('caption').remove()
+  const el = document.createElement('div')
+  el.id = 'cover'
+  el.innerHTML = `<h1>${esc(c.title)}</h1><div class="big">${split(c.value)}</div>${c.after ? `<div class="after">${esc(c.after)}</div>` : ''}${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}`
+  document.body.append(el)
+  for (const [x, size] of [[el.querySelector('h1'), 112], [el.querySelector('.big'), 210]]) {
+    x.style.fontSize = size + 'px'
+    if (x.offsetWidth > 800) x.style.fontSize = size * 800 / x.offsetWidth + 'px'
+  }
+  const fish = document.getElementById('fish')
+  fish.style.cssText = 'width:350px;height:350px;left:595px;top:1140px'
+}
+// 세로 420~1500px(커버는 가로 135~945px도) 밖으로 나간 요소를 찾는다
+window.outside = (left, right) => [...document.querySelectorAll('h1,.big,.after,.note,.card,.vs>div,.sub,#caption,#fish')].filter(x => {
+  const r = x.getBoundingClientRect()
+  return r.width && (r.top < 420 || r.bottom > 1500 || r.left < left || r.right > right)
+}).map(x => `${x.id || x.className || x.tagName} ${x.textContent.slice(0, 20)}`)
+</script>
